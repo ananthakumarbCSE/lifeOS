@@ -14,7 +14,7 @@ export function ProgressDashboard() {
   const [detecting, setDetecting] = useState(false);
   const [error, setError] = useState('');
 
-  const { data: progress, isLoading: loading, refetch } = useQuery({
+  const { data: progress, isLoading: loading, isError, refetch } = useQuery({
     queryKey: ['progress-dashboard'],
     queryFn: async () => {
       const [progressRes, conflictsRes] = await Promise.all([
@@ -27,10 +27,9 @@ export function ProgressDashboard() {
     },
     staleTime: 30_000,
     retry: 1,
-    onError: () => {
-      setError('Unable to load your progress data right now.');
-    },
   });
+
+  const displayError = error || (isError ? 'Unable to load your progress data right now.' : '');
 
   async function handleDetectConflicts() {
     setDetecting(true);
@@ -63,7 +62,7 @@ export function ProgressDashboard() {
     <div className="h-full flex flex-col p-6 space-y-6 overflow-auto">
       <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">Progress</h1>
 
-      {error && <p className="text-sm text-[var(--color-danger)]">{error}</p>}
+      {displayError && <p className="text-sm text-[var(--color-danger)]">{displayError}</p>}
 
       {/* Stats row */}
       <div className="grid grid-cols-4 gap-4">
