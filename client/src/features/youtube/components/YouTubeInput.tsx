@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getApiErrorMessage } from '@/lib/api-client';
 import type { YouTubeExtractionResponse } from '@/types/api.types';
 
 interface YouTubeInputProps {
@@ -28,8 +28,8 @@ export function YouTubeInput({ isOpen, onClose, onApproved }: YouTubeInputProps)
       const { data } = await apiClient.post('/ai/youtube/extract', { url });
       setResult(data);
       setPhase('preview');
-    } catch {
-      setError('Failed to extract from video. Check the URL and try again.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to extract from video. Check the URL and try again.'));
       setPhase('input');
     }
   }
@@ -41,8 +41,8 @@ export function YouTubeInput({ isOpen, onClose, onApproved }: YouTubeInputProps)
       await apiClient.post('/ai/youtube/approve', { analysisId: result.analysisId });
       onApproved();
       handleReset();
-    } catch {
-      setError('Failed to create roadmap.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to create roadmap.'));
       setPhase('preview');
     }
   }

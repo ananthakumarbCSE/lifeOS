@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getApiErrorMessage } from '@/lib/api-client';
 import type { BrainDumpResponse, BrainDumpObjective } from '@/types/api.types';
 import { CATEGORY_LABELS, PRIORITY_LABELS } from '@/types/node.types';
 import type { GoalCategory, PriorityLevel } from '@/types/node.types';
@@ -37,7 +37,7 @@ export function BrainDumpInput({ isOpen, onClose, onApproved }: BrainDumpInputPr
       setResult(data);
       setPhase('preview');
     } catch (err) {
-      setError('Failed to analyze input. Please try again.');
+      setError(getApiErrorMessage(err, 'Failed to analyze input. Please try again.'));
       setPhase('input');
     }
   }
@@ -50,8 +50,8 @@ export function BrainDumpInput({ isOpen, onClose, onApproved }: BrainDumpInputPr
       await apiClient.post('/ai/brain-dump/approve', { analysisId: result.analysisId });
       onApproved();
       handleReset();
-    } catch {
-      setError('Failed to create goals. Please try again.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to create goals. Please try again.'));
       setPhase('preview');
     }
   }

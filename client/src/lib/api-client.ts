@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { useAuthStore } from '@/store/auth.store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
@@ -6,12 +6,27 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/a
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
+  timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });
+
+export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.') {
+  if (error && typeof error === 'object' && 'response' in error) {
+    const axiosError = error as AxiosError<{ error?: string; message?: string }>;
+    return axiosError.response?.data?.error || axiosError.response?.data?.message || fallback;
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fallback;
+}
 
 // Request interceptor: attach access token
 apiClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
+  config.headers = config.headers ?? {};
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

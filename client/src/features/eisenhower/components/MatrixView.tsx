@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -31,23 +32,18 @@ const quadrants: EisenhowerQuadrant[] = ['urgent-important', 'important-not-urge
 
 export function MatrixView() {
   const [goals, setGoals] = useState<Goal[]>([]);
-  const [loading, setLoading] = useState(true);
   const [classifying, setClassifying] = useState(false);
 
-  useEffect(() => {
-    loadGoals();
-  }, []);
-
-  async function loadGoals() {
-    try {
+  const { isLoading: loading } = useQuery({
+    queryKey: ['matrix-goals'],
+    queryFn: async () => {
       const { data } = await apiClient.get('/goals?limit=100');
       setGoals(data.goals);
-    } catch (error) {
-      console.error('Failed to load goals:', error);
-    } finally {
-      setLoading(false);
-    }
-  }
+      return data.goals as Goal[];
+    },
+    staleTime: 30_000,
+    retry: 1,
+  });
 
   async function handleClassify() {
     setClassifying(true);

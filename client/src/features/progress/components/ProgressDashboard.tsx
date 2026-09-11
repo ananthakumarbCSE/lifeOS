@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
@@ -9,38 +10,38 @@ import { CATEGORY_LABELS } from '@/types/node.types';
 import type { GoalCategory } from '@/types/node.types';
 
 export function ProgressDashboard() {
-  const [progress, setProgress] = useState<ProgressData | null>(null);
   const [conflicts, setConflicts] = useState<ConflictData[]>([]);
-  const [loading, setLoading] = useState(true);
   const [detecting, setDetecting] = useState(false);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
+  const { data: progress, isLoading: loading, refetch } = useQuery({
+    queryKey: ['progress-dashboard'],
+    queryFn: async () => {
       const [progressRes, conflictsRes] = await Promise.all([
         apiClient.get('/progress'),
         apiClient.get('/progress/conflicts'),
       ]);
-      setProgress(progressRes.data);
-      setConflicts(conflictsRes.data.conflicts);
-    } catch (error) {
-      console.error('Failed to load progress:', error);
-    } finally {
-      setLoading(false);
-    }
-  }
+      setConflicts(conflictsRes.data.conflicts as ConflictData[]);
+      setError('');
+      return progressRes.data as ProgressData;
+    },
+    staleTime: 30_000,
+    retry: 1,
+    onError: () => {
+      setError('Unable to load your progress data right now.');
+    },
+  });
 
   async function handleDetectConflicts() {
     setDetecting(true);
+    setError('');
     try {
       const { data } = await apiClient.post('/ai/conflicts/detect');
       setConflicts(data.conflicts.map((c: ConflictData, i: number) => ({ ...c, _id: `temp-${i}` })));
-      await loadData();
+      await refetch();
     } catch (error) {
       console.error('Failed to detect conflicts:', error);
+      setError('Conflict analysis could not run. Please try again.');
     } finally {
       setDetecting(false);
     }
@@ -61,6 +62,8 @@ export function ProgressDashboard() {
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-auto">
       <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">Progress</h1>
+
+      {error && <p className="text-sm text-[var(--color-danger)]">{error}</p>}
 
       {/* Stats row */}
       <div className="grid grid-cols-4 gap-4">

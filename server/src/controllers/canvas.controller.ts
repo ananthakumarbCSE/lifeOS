@@ -102,17 +102,94 @@ export async function getCanvasData(req: Request, res: Response, next: NextFunct
       })),
     ];
 
+    const nodeIds = new Set(nodes.map((node) => node.id));
     const edges = connections.map((c) => ({
       id: `edge-${c._id}`,
       source: `${c.sourceType}-${c.sourceId}`,
       target: `${c.targetType}-${c.targetId}`,
       type: c.relationshipType,
       data: {
-        entityId: c._id,
+        entityId: c._id.toString(),
         relationshipType: c.relationshipType,
         label: c.label,
       },
     }));
+
+    const edgeKeys = new Set(
+      edges.map((edge) => `${edge.source}->${edge.target}`)
+    );
+    const addDerivedEdge = (
+      id: string,
+      source: string,
+      target: string,
+      relationshipType: 'depends-on' | 'blocks' | 'related-to' | 'part-of',
+      label: string
+    ) => {
+      const key = `${source}->${target}`;
+      if (!nodeIds.has(source) || !nodeIds.has(target) || edgeKeys.has(key)) return;
+
+      edgeKeys.add(key);
+      edges.push({
+        id,
+        source,
+        target,
+        type: relationshipType,
+        data: {
+          entityId: id,
+          relationshipType,
+          label,
+        },
+      });
+    };
+
+    // Domain relationships become canvas lines automatically. Explicit Connection
+    // records still win, so manually created relationships are never duplicated.
+    tasks.forEach((task) => {
+      addDerivedEdge(
+        `auto-task-goal-${task._id}`,
+        `task-${task._id}`,
+        `goal-${task.goalId}`,
+        'part-of',
+        'task for goal'
+      );
+    });
+
+    projects.forEach((project) => {
+      project.goalIds.forEach((goalId) => {
+        addDerivedEdge(
+          `auto-project-goal-${project._id}-${goalId}`,
+          `project-${project._id}`,
+          `goal-${goalId}`,
+          'part-of',
+          'project goal'
+        );
+      });
+    });
+
+    events.forEach((event) => {
+      event.linkedGoalIds.forEach((goalId) => {
+        addDerivedEdge(
+          `auto-event-goal-${event._id}-${goalId}`,
+          `event-${event._id}`,
+          `goal-${goalId}`,
+          'related-to',
+          'linked event'
+        );
+      });
+    });
+
+    conflicts.forEach((conflict) => {
+      conflict.involvedNodeIds.forEach((nodeId, index) => {
+        const nodeType = conflict.involvedNodeTypes[index] || 'goal';
+        addDerivedEdge(
+          `auto-warning-${conflict._id}-${nodeId}`,
+          `warning-${conflict._id}`,
+          `${nodeType}-${nodeId}`,
+          'blocks',
+          'conflict'
+        );
+      });
+    });
 
     res.json({ nodes, edges });
   } catch (error) {

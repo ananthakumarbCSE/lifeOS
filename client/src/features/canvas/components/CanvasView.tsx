@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ReactFlow,
   MiniMap,
@@ -33,20 +33,111 @@ const nodeTypes = {
   warningNode: WarningNode,
 };
 
+function buildAdaptiveLayout(rawNodes: Node[], rawEdges: Edge[] = [], forceOrganize = false): Node[] {
+  if (rawNodes.length === 0) return rawNodes;
+
+  const nodeById = new Map(rawNodes.map((node) => [node.id, node]));
+  const connectedTo = new Map<string, string[]>();
+  rawEdges.forEach((edge) => {
+    connectedTo.set(edge.source, [...(connectedTo.get(edge.source) || []), edge.target]);
+    connectedTo.set(edge.target, [...(connectedTo.get(edge.target) || []), edge.source]);
+  });
+
+  const goals = rawNodes.filter((node) => node.type === 'goalNode');
+  const goalPositions = new Map<string, { x: number; y: number }>();
+  const goalRadius = goals.length <= 1 ? 0 : goals.length === 2 ? 430 : 540;
+  goals.forEach((goal, index) => {
+    const angle = goals.length === 1
+      ? -Math.PI / 2
+      : -Math.PI / 2 + (index * Math.PI * 2) / goals.length;
+    goalPositions.set(goal.id, {
+      x: Math.cos(angle) * goalRadius,
+      y: Math.sin(angle) * goalRadius,
+    });
+  });
+
+  const fallbackPositions: Record<string, { x: number; y: number }> = {
+    projectNode: { x: -720, y: -500 },
+    eventNode: { x: 720, y: -500 },
+    warningNode: { x: 0, y: 620 },
+  };
+  const typeCounts = new Map<string, number>();
+
+  return rawNodes.map((node) => {
+    const hasPosition = typeof node.position?.x === 'number'
+      && typeof node.position?.y === 'number'
+      && (node.position.x !== 0 || node.position.y !== 0);
+
+    if (hasPosition && !forceOrganize) return node;
+
+    if (node.type === 'goalNode') {
+      return { ...node, position: goalPositions.get(node.id) || { x: 0, y: 0 } };
+    }
+
+    const type = node.type || 'goalNode';
+    const index = typeCounts.get(type) || 0;
+    typeCounts.set(type, index + 1);
+    const connectedGoal = (connectedTo.get(node.id) || [])
+      .map((id) => nodeById.get(id))
+      .find((connectedNode) => connectedNode?.type === 'goalNode');
+    const anchor = connectedGoal ? goalPositions.get(connectedGoal.id) : undefined;
+
+    if (anchor && connectedGoal) {
+      const siblings = connectedTo.get(connectedGoal.id) || [];
+      const clusterIndex = siblings.indexOf(node.id);
+      const ring = Math.floor(clusterIndex / 6);
+      const ringSize = Math.min(6, Math.max(3, siblings.length));
+      const angle = -Math.PI / 2 + ((clusterIndex % ringSize) * Math.PI * 2) / ringSize;
+      return {
+        ...node,
+        position: {
+          x: anchor.x + Math.cos(angle) * (330 + ring * 210),
+          y: anchor.y + Math.sin(angle) * (230 + ring * 145),
+        },
+      };
+    }
+
+    const fallback = fallbackPositions[type] || { x: 0, y: 0 };
+    return {
+      ...node,
+      position: {
+        x: fallback.x + (index % 3) * 290,
+        y: fallback.y + Math.floor(index / 3) * 210,
+      },
+    };
+  });
+}
+
+function normalizeEdges(rawEdges: Edge[]): Edge[] {
+  return rawEdges.map((edge) => ({
+    ...edge,
+    type: 'default',
+    animated: false,
+    style: {
+      stroke: edge.data?.relationshipType === 'blocks'
+        ? 'var(--color-danger)'
+        : 'var(--color-text-muted)',
+      strokeWidth: edge.data?.relationshipType === 'blocks' ? 2.5 : 2,
+      opacity: 0.9,
+    },
+    markerEnd: { type: 'arrowclosed', color: edge.data?.relationshipType === 'blocks' ? 'var(--color-danger)' : 'var(--color-text-muted)' },
+  }));
+}
+
 export function CanvasView() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-  const isLoaded = useRef(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const pendingPositions = useRef<Map<string, { nodeId: string; type: string; position: { x: number; y: number } }>>(new Map());
 
-  // Load canvas data
   useEffect(() => {
     async function loadCanvas() {
       try {
         const { data } = await apiClient.get('/canvas');
-        setNodes(data.nodes as Node[]);
-        setEdges(data.edges as Edge[]);
-        isLoaded.current = true;
+        const adaptedNodes = buildAdaptiveLayout(data.nodes as Node[], data.edges as Edge[]);
+        setNodes(adaptedNodes);
+        setEdges(normalizeEdges(data.edges as Edge[]));
+        setHasLoaded(true);
       } catch (error) {
         console.error('Failed to load canvas:', error);
       }
@@ -54,7 +145,6 @@ export function CanvasView() {
     loadCanvas();
   }, [setNodes, setEdges]);
 
-  // Debounced position save
   const savePositions = useDebounce(async () => {
     if (pendingPositions.current.size === 0) return;
 
@@ -68,12 +158,26 @@ export function CanvasView() {
     }
   }, 500);
 
-  // Track node position changes for autosave
+  const handleOrganize = useCallback(() => {
+    const organizedNodes = buildAdaptiveLayout(nodes, edges, true);
+    setNodes(organizedNodes);
+
+    for (const node of organizedNodes) {
+      const [type, id] = node.id.split('-');
+      pendingPositions.current.set(node.id, {
+        nodeId: id,
+        type,
+        position: node.position,
+      });
+    }
+    savePositions();
+  }, [edges, nodes, savePositions, setNodes]);
+
   const handleNodesChange = useCallback(
     (changes: Parameters<typeof onNodesChange>[0]) => {
       onNodesChange(changes);
 
-      if (!isLoaded.current) return;
+      if (!hasLoaded) return;
 
       for (const change of changes) {
         if (change.type === 'position' && change.position && !change.dragging) {
@@ -93,13 +197,12 @@ export function CanvasView() {
         savePositions();
       }
     },
-    [onNodesChange, nodes, savePositions]
+    [hasLoaded, nodes, onNodesChange, savePositions]
   );
 
-  // Handle new connections
   const onConnect = useCallback(
     async (connection: Connection) => {
-      setEdges((eds) => addEdge({ ...connection, type: 'default' }, eds));
+      setEdges((eds) => addEdge({ ...connection, type: 'default', animated: false }, eds));
 
       const [sourceType, sourceId] = (connection.source || '').split('-');
       const [targetType, targetId] = (connection.target || '').split('-');
@@ -119,7 +222,7 @@ export function CanvasView() {
     [setEdges]
   );
 
-  if (!isLoaded.current && nodes.length === 0) {
+  if (!hasLoaded && nodes.length === 0) {
     return (
       <div className="flex items-center justify-center h-full">
         <Spinner size="lg" />
@@ -128,7 +231,16 @@ export function CanvasView() {
   }
 
   return (
-    <div className="w-full h-full">
+    <div className="w-full h-full canvas-surface">
+      <div className="canvas-actions">
+        <button type="button" className="canvas-action" onClick={handleOrganize} title="Arrange nodes into spatial clusters">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h5M15 7h5M9 7l3 0M12 7v5M7 17h10M12 12v5" />
+            <circle cx="4" cy="7" r="2" /><circle cx="20" cy="7" r="2" /><circle cx="12" cy="17" r="2" />
+          </svg>
+          Organize
+        </button>
+      </div>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -137,15 +249,25 @@ export function CanvasView() {
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         fitView
-        minZoom={0.1}
-        maxZoom={2}
-        defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
+        fitViewOptions={{ padding: 0.18, minZoom: 0.42 }}
+        minZoom={0.2}
+        maxZoom={1.8}
+        defaultViewport={{ x: 0, y: 0, zoom: 0.7 }}
+        panOnScroll
+        selectionOnDrag
+        defaultEdgeOptions={{
+          type: 'default',
+          animated: false,
+          style: { stroke: 'var(--color-text-muted)', strokeWidth: 2, opacity: 0.9 },
+          markerEnd: { type: 'arrowclosed', color: 'var(--color-text-muted)' },
+        }}
+        connectionLineStyle={{ stroke: 'var(--color-accent)', strokeWidth: 2, strokeDasharray: '6 5' }}
         proOptions={{ hideAttribution: true }}
         className="bg-[var(--color-bg-primary)]"
       >
         <Background
           variant={BackgroundVariant.Dots}
-          gap={20}
+          gap={22}
           size={1}
           color="var(--color-border-muted)"
         />
@@ -167,20 +289,24 @@ export function CanvasView() {
           }}
           className="!bg-[var(--color-bg-surface)]"
         />
+        <div className="canvas-legend" aria-label="Canvas node types">
+          <span className="canvas-legend__title">Life map</span>
+          <span><i className="canvas-legend__dot canvas-legend__dot--goal" />Goals</span>
+          <span><i className="canvas-legend__dot canvas-legend__dot--task" />Tasks</span>
+          <span><i className="canvas-legend__dot canvas-legend__dot--project" />Projects</span>
+          <span><i className="canvas-legend__dot canvas-legend__dot--event" />Events</span>
+        </div>
       </ReactFlow>
 
-      {/* Empty state */}
-      {isLoaded.current && nodes.length === 0 && (
+      {hasLoaded && nodes.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="text-center space-y-3 pointer-events-auto">
-            <div className="w-16 h-16 rounded-full bg-[var(--color-bg-elevated)] flex items-center justify-center mx-auto">
+            <div className="w-16 h-16 rounded-full bg-[var(--color-bg-elevated)] flex items-center justify-center mx-auto shadow-[var(--shadow-md)]">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 3a6 6 0 0 0-6 6c0 4 6 9 6 9s6-5 6-9a6 6 0 0 0-6-6z" />
               </svg>
             </div>
-            <h3 className="text-base font-medium text-[var(--color-text-primary)]">
-              Your canvas is empty
-            </h3>
+            <h3 className="text-base font-medium text-[var(--color-text-primary)]">Your canvas is empty</h3>
             <p className="text-sm text-[var(--color-text-muted)] max-w-xs">
               Use Brain Dump to describe your goals in natural language, or create nodes manually.
             </p>
