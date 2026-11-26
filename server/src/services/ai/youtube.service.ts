@@ -186,7 +186,13 @@ async function fetchCleanedTranscript(videoId: string): Promise<TranscriptResult
     }
 
     const msg = error instanceof Error ? error.message : String(error);
-    logger.error('Failed to fetch YouTube transcript:', { videoId, error: msg });
+    logger.error('Failed to fetch YouTube transcript:', {
+      videoId,
+      error: msg,
+      errorName: error instanceof Error ? error.name : typeof error,
+      environment: process.env.NODE_ENV,
+      stack: error instanceof Error ? error.stack : undefined,
+    });
 
     if (isUnavailableVideoError(msg)) {
       throw createAppError('This YouTube video is private, deleted, or unavailable.', 404);

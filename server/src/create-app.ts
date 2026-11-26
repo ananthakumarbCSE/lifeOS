@@ -17,6 +17,7 @@ import progressRoutes from './routes/progress.routes';
 
 export function createApp(): Express {
   const app = express();
+  app.set('trust proxy', 1);
 
   // Security
   app.use(helmet());
