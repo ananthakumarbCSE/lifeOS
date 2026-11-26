@@ -1,5 +1,6 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { Types } from 'mongoose';
+import { v4 as uuidv4 } from 'uuid';
 import { getEnv } from '../config/environment';
 
 export interface AccessTokenPayload {
@@ -10,6 +11,7 @@ export interface AccessTokenPayload {
 export interface RefreshTokenPayload {
   userId: string;
   family: string;
+  jti?: string;
 }
 
 export function generateAccessToken(userId: Types.ObjectId, email: string): string {
@@ -26,7 +28,7 @@ export function generateRefreshToken(userId: Types.ObjectId, family: string): st
   const { JWT_REFRESH_SECRET, JWT_REFRESH_EXPIRY_DAYS } = getEnv();
   const options: SignOptions = { expiresIn: `${JWT_REFRESH_EXPIRY_DAYS}d` as string & SignOptions['expiresIn'] };
   return jwt.sign(
-    { userId: userId.toString(), family } satisfies RefreshTokenPayload,
+    { userId: userId.toString(), family, jti: uuidv4() } satisfies RefreshTokenPayload,
     JWT_REFRESH_SECRET,
     options
   );

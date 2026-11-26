@@ -10,9 +10,35 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRY_DAYS: z.string().transform(Number).default('7'),
   GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
-  CLIENT_URL: z.string().url().default('http://localhost:3000'),
+  YOUTUBE_AI_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),
+  YOUTUBE_AI_MODEL: z.string().default('gemini-3.8-flash'),
+  YOUTUBE_AI_FALLBACK_MODELS: z.string().default('gemini-3.5-flash-lite,gemini-3-flash-preview,gemini-2.5-flash'),
+  YOUTUBE_AI_TIMEOUT_MS: z.string().transform(Number).default('45000'),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_YOUTUBE_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  CLIENT_URL: z
+    .string()
+    .default('http://localhost:3000')
+    .refine(
+      (val) =>
+        val
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean)
+          .every((o) => {
+            try {
+              new URL(o);
+              return true;
+            } catch {
+              return false;
+            }
+          }),
+      { message: 'CLIENT_URL must be a valid URL or comma-separated list of valid URLs' }
+    ),
   RATE_LIMIT_WINDOW_MS: z.string().transform(Number).default('900000'),
   RATE_LIMIT_MAX_REQUESTS: z.string().transform(Number).default('100'),
+  AGENT_MONITOR_INTERVAL_MS: z.string().transform(Number).default('0'),
+  AGENT_MONITOR_LOOKAHEAD_HOURS: z.string().transform(Number).default('24'),
 });
 
 export type Environment = z.infer<typeof envSchema>;

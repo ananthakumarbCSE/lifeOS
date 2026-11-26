@@ -89,3 +89,20 @@ export async function getMe(req: Request, res: Response, next: NextFunction): Pr
     next(error);
   }
 }
+
+export async function updatePreferences(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user!.userId,
+      { $set: { 'preferences.agentMonitoringEnabled': req.body.agentMonitoringEnabled } },
+      { new: true, runValidators: true }
+    );
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json({ user: user.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+}

@@ -11,6 +11,7 @@ export interface IUserPreferences {
   defaultView: 'canvas' | 'matrix' | 'weekly';
   workHoursPerDay: number;
   weekStartDay: number;
+  agentMonitoringEnabled: boolean;
 }
 
 export interface IUser extends Document {
@@ -43,6 +44,7 @@ const userPreferencesSchema = new Schema<IUserPreferences>(
     },
     workHoursPerDay: { type: Number, default: 6, min: 1, max: 16 },
     weekStartDay: { type: Number, default: 1, min: 0, max: 6 },
+    agentMonitoringEnabled: { type: Boolean, default: false },
   },
   { _id: false }
 );

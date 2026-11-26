@@ -11,4 +11,5 @@ export interface UserPreferences {
   defaultView: 'canvas' | 'matrix' | 'weekly';
   workHoursPerDay: number;
   weekStartDay: number;
+  agentMonitoringEnabled: boolean;
 }

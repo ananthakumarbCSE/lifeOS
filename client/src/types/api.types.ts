@@ -103,12 +103,36 @@ export interface ProgressData {
 
 export interface YouTubeExtractionResponse {
   analysisId: string;
+  videoId?: string;
+  canonicalUrl?: string;
   videoTitle: string;
   summary: string;
+  aiProvider?: 'gemini' | 'groq';
+  aiModel?: string;
+  transcriptLanguage?: string;
   steps: Array<{
     order: number;
     title: string;
     description: string;
     estimatedHours: number;
   }>;
+}
+
+export interface AgentAction {
+  type: 'create_task' | 'update_task';
+  goalId?: string;
+  taskId?: string;
+  title?: string;
+  description?: string;
+  status?: 'planned' | 'active' | 'completed' | 'blocked';
+  priority?: 'critical' | 'high' | 'medium' | 'low';
+  estimatedHours?: number;
+  deadline?: string;
+  reason: string;
+}
+
+export interface AgentPlanResponse {
+  analysisId: string;
+  summary: string;
+  actions: AgentAction[];
 }

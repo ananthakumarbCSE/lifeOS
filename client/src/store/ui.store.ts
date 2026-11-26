@@ -4,6 +4,7 @@ interface UIState {
   sidebarOpen: boolean;
   activeBrainDump: boolean;
   activeYouTubeExtractor: boolean;
+  activeAgent: boolean;
   activeNodeEditor: string | null; // node ID being edited
 
   toggleSidebar: () => void;
@@ -12,6 +13,8 @@ interface UIState {
   closeBrainDump: () => void;
   openYouTubeExtractor: () => void;
   closeYouTubeExtractor: () => void;
+  openAgent: () => void;
+  closeAgent: () => void;
   setActiveNodeEditor: (nodeId: string | null) => void;
 }
 
@@ -19,6 +22,7 @@ export const useUIStore = create<UIState>((set) => ({
   sidebarOpen: true,
   activeBrainDump: false,
   activeYouTubeExtractor: false,
+  activeAgent: false,
   activeNodeEditor: null,
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
@@ -27,5 +31,7 @@ export const useUIStore = create<UIState>((set) => ({
   closeBrainDump: () => set({ activeBrainDump: false }),
   openYouTubeExtractor: () => set({ activeYouTubeExtractor: true }),
   closeYouTubeExtractor: () => set({ activeYouTubeExtractor: false }),
+  openAgent: () => set({ activeAgent: true }),
+  closeAgent: () => set({ activeAgent: false }),
   setActiveNodeEditor: (nodeId) => set({ activeNodeEditor: nodeId }),
 }));

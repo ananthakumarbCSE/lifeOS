@@ -10,7 +10,7 @@ export function createRateLimiter() {
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many requests, please try again later.' },
-    skip: () => NODE_ENV === 'development',
+    skip: () => NODE_ENV === 'development' || NODE_ENV === 'test',
   });
 }
 
@@ -20,7 +20,10 @@ export const aiRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'AI request limit exceeded. Please wait before trying again.' },
-  skip: () => getEnv().NODE_ENV === 'development',
+  skip: () => {
+    const env = getEnv().NODE_ENV;
+    return env === 'development' || env === 'test';
+  },
 });
 
 export const authRateLimiter = rateLimit({
@@ -29,5 +32,8 @@ export const authRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many authentication attempts. Please try again later.' },
-  skip: () => getEnv().NODE_ENV === 'development',
+  skip: () => {
+    const env = getEnv().NODE_ENV;
+    return env === 'development' || env === 'test';
+  },
 });

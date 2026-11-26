@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
-export const AI_ANALYSIS_TYPES = ['brain-dump', 'eisenhower', 'conflict-detection', 'youtube-extraction', 'weekly-plan'] as const;
+export const AI_ANALYSIS_TYPES = ['brain-dump', 'eisenhower', 'conflict-detection', 'youtube-extraction', 'weekly-plan', 'agent-plan'] as const;
 export const VALIDATION_STATUSES = ['pending', 'validated', 'rejected'] as const;
 
 export type AIAnalysisType = typeof AI_ANALYSIS_TYPES[number];

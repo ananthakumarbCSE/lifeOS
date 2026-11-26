@@ -25,7 +25,7 @@ export function YouTubeInput({ isOpen, onClose, onApproved }: YouTubeInputProps)
     setPhase('extracting');
     setError('');
     try {
-      const { data } = await apiClient.post('/ai/youtube/extract', { url });
+      const { data } = await apiClient.post('/ai/youtube/extract', { url }, { timeout: 90000 });
       setResult(data);
       setPhase('preview');
     } catch (err) {

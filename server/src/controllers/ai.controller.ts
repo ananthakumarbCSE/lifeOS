@@ -4,11 +4,17 @@ import { classifyEisenhower } from '../services/ai/eisenhower.service';
 import { detectConflicts } from '../services/ai/conflict.service';
 import { extractFromYouTube } from '../services/ai/youtube.service';
 import { generateWeeklyPlan } from '../services/ai/weekly.service';
+import { createAgentPlan, executeAgentPlan } from '../services/ai/agent.service';
 import { AIAnalysis } from '../models/AIAnalysis.model';
 import { Goal } from '../models/Goal.model';
 import { Task } from '../models/Task.model';
 import { User } from '../models/User.model';
 import { Roadmap } from '../models/Roadmap.model';
+import { Connection } from '../models/Connection.model';
+import { ActivityLog } from '../models/ActivityLog.model';
+import { AgentRun } from '../models/AgentRun.model';
+import { AgentMemory } from '../models/AgentMemory.model';
+import { sanitizeString } from '../utils/sanitize';
 
 export async function brainDump(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -154,47 +160,83 @@ export async function approveYouTube(req: Request, res: Response, next: NextFunc
 
     const parsed = analysis.parsedOutput as {
       videoTitle: string;
+      summary?: string;
+      canonicalUrl?: string;
       steps: Array<{ order: number; title: string; description: string; estimatedHours: number }>;
     };
 
+    const canonicalUrl = parsed.canonicalUrl || analysis.inputText;
+
+    // Prevent duplicate roadmap/node creation for the same video
+    const existingRoadmap = await Roadmap.findOne({ userId, youtubeUrl: canonicalUrl }).lean();
+    if (existingRoadmap) {
+      res.status(409).json({ error: 'A roadmap for this YouTube video already exists on your canvas.' });
+      return;
+    }
+
     // Create a parent goal for the roadmap
+    const totalHours = parsed.steps.reduce((sum, s) => sum + (s.estimatedHours || 1), 0);
     const parentGoal = await Goal.create({
       userId,
-      title: parsed.videoTitle,
-      description: `Learning roadmap extracted from YouTube`,
+      title: sanitizeString(parsed.videoTitle).slice(0, 200),
+      description: sanitizeString(parsed.summary || 'Learning roadmap extracted from YouTube').slice(0, 2000),
       category: 'academic',
+      estimatedHours: Math.min(1000, Math.round(totalHours * 4) / 4),
       sourceType: 'youtube',
       sourceId: analysisId,
       canvasPosition: { x: 100, y: 100 },
     });
 
     const roadmapSteps = [];
+    const createdTasks = [];
     for (const step of parsed.steps) {
       const task = await Task.create({
         userId,
         goalId: parentGoal._id,
-        title: step.title,
-        description: step.description,
-        estimatedHours: step.estimatedHours,
+        title: sanitizeString(step.title).slice(0, 200),
+        description: sanitizeString(step.description || '').slice(0, 2000),
+        estimatedHours: Math.max(0, Math.min(step.estimatedHours || 1, 1000)),
         order: step.order,
-        canvasPosition: { x: 100 + step.order * 250, y: 300 },
+        canvasPosition: { x: 100 + (step.order - 1) * 260, y: 340 },
       });
+      createdTasks.push(task);
       roadmapSteps.push({ ...step, nodeId: task._id });
+    }
+
+    // Create sequential dependency edges between roadmap steps on the canvas
+    for (let i = 0; i < createdTasks.length - 1; i += 1) {
+      await Connection.create({
+        userId,
+        sourceId: createdTasks[i]._id,
+        sourceType: 'task',
+        targetId: createdTasks[i + 1]._id,
+        targetType: 'task',
+        relationshipType: 'depends-on',
+        label: 'next step',
+      });
     }
 
     await Roadmap.create({
       userId,
-      youtubeUrl: analysis.inputText,
-      videoTitle: parsed.videoTitle,
+      youtubeUrl: canonicalUrl,
+      videoTitle: sanitizeString(parsed.videoTitle).slice(0, 300),
       steps: roadmapSteps,
       aiAnalysisId: analysis._id,
+    });
+
+    await ActivityLog.create({
+      userId,
+      action: 'created',
+      entityType: 'goal',
+      entityId: parentGoal._id,
+      metadata: { title: parentGoal.title, source: 'youtube', taskCount: createdTasks.length },
     });
 
     analysis.userApproved = true;
     analysis.validationStatus = 'validated';
     await analysis.save();
 
-    res.json({ message: 'Roadmap created', goalId: parentGoal._id });
+    res.json({ message: 'Roadmap created', goalId: parentGoal._id, taskCount: createdTasks.length });
   } catch (error) {
     next(error);
   }
@@ -207,6 +249,42 @@ export async function weeklyPlan(req: Request, res: Response, next: NextFunction
     const workHours = user?.preferences?.workHoursPerDay || 6;
     const result = await generateWeeklyPlan(userId, workHours);
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function agentPlan(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await createAgentPlan(req.user!.userId, req.body.instruction);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function executeAgent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await executeAgentPlan(req.user!.userId, req.body.analysisId);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listAgentRuns(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const runs = await AgentRun.find({ userId: req.user!.userId }).sort({ createdAt: -1 }).limit(25).lean();
+    res.json({ runs });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listAgentMemory(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const memories = await AgentMemory.find({ userId: req.user!.userId }).sort({ updatedAt: -1 }).limit(50).lean();
+    res.json({ memories });
   } catch (error) {
     next(error);
   }

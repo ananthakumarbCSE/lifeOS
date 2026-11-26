@@ -1,5 +1,15 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
+
+/**
+ * Pre-hash high-entropy JWTs with SHA-256 (64 hex chars) before bcrypt so
+ * bcrypt's 72-byte input truncation never causes rotated tokens in the same
+ * family to collide.
+ */
+function digestRefreshToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
 import { User, IUser } from '../models/User.model';
 import { RefreshToken } from '../models/RefreshToken.model';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/token.utils';
@@ -71,9 +81,10 @@ export async function refreshTokens(oldRefreshToken: string): Promise<AuthTokens
   });
 
   // Verify the token matches one of the stored hashes
+  const tokenDigest = digestRefreshToken(oldRefreshToken);
   let matchedToken = null;
   for (const stored of storedTokens) {
-    const matches = await bcrypt.compare(oldRefreshToken, stored.tokenHash);
+    const matches = await bcrypt.compare(tokenDigest, stored.tokenHash);
     if (matches) {
       matchedToken = stored;
       break;
@@ -99,7 +110,7 @@ export async function refreshTokens(oldRefreshToken: string): Promise<AuthTokens
 
   const { JWT_REFRESH_EXPIRY_DAYS } = getEnv();
   const newRefreshTokenStr = generateRefreshToken(user._id, payload.family);
-  const newRefreshHash = await bcrypt.hash(newRefreshTokenStr, SALT_ROUNDS);
+  const newRefreshHash = await bcrypt.hash(digestRefreshToken(newRefreshTokenStr), SALT_ROUNDS);
 
   await RefreshToken.create({
     userId: user._id,
@@ -131,7 +142,7 @@ async function createTokenPair(user: IUser): Promise<AuthTokens> {
   const accessToken = generateAccessToken(user._id, user.email);
   const refreshTokenStr = generateRefreshToken(user._id, family);
 
-  const refreshHash = await bcrypt.hash(refreshTokenStr, SALT_ROUNDS);
+  const refreshHash = await bcrypt.hash(digestRefreshToken(refreshTokenStr), SALT_ROUNDS);
 
   await RefreshToken.create({
     userId: user._id,

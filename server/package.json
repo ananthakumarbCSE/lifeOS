@@ -7,7 +7,9 @@
     "dev": "tsx watch src/app.ts",
     "build": "tsc",
     "start": "node dist/app.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "tsx --test tests/unit.test.ts",
+    "test:integration": "tsx --test tests/live-integration.test.ts"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

@@ -5,6 +5,7 @@ import { TopBar } from '@/components/layout/TopBar';
 import { useUIStore } from '@/store/ui.store';
 import { BrainDumpInput } from '@/features/brain-dump/components/BrainDumpInput';
 import { YouTubeInput } from '@/features/youtube/components/YouTubeInput';
+import { AgentPanel } from '@/features/agent/components/AgentPanel';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const {
@@ -13,6 +14,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     closeBrainDump,
     activeYouTubeExtractor,
     closeYouTubeExtractor,
+    activeAgent,
+    closeAgent,
   } = useUIStore();
 
   function handleBrainDumpApproved() {
@@ -50,6 +53,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         isOpen={activeYouTubeExtractor}
         onClose={closeYouTubeExtractor}
         onApproved={handleYouTubeApproved}
+      />
+      <AgentPanel
+        isOpen={activeAgent}
+        onClose={closeAgent}
+        onExecuted={() => window.location.reload()}
       />
     </div>
   );

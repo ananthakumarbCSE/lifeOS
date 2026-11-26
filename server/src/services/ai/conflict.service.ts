@@ -55,12 +55,38 @@ export async function detectConflicts(
   return uniqueConflicts;
 }
 
-function detectDeterministicConflicts(
+export function detectDeterministicConflicts(
   goals: IGoal[],
-  _events: IEvent[],
+  events: IEvent[],
   workHoursPerDay: number
 ): DetectedConflict[] {
   const conflicts: DetectedConflict[] = [];
+
+  // Check overlapping scheduled events
+  const sortedEvents = [...events]
+    .filter((e) => e.startDate && e.endDate)
+    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+
+  for (let i = 0; i < sortedEvents.length; i++) {
+    for (let j = i + 1; j < sortedEvents.length; j++) {
+      const a = sortedEvents[i];
+      const b = sortedEvents[j];
+      const aStart = new Date(a.startDate).getTime();
+      const aEnd = new Date(a.endDate).getTime();
+      const bStart = new Date(b.startDate).getTime();
+      const bEnd = new Date(b.endDate).getTime();
+
+      if (bStart < aEnd && aStart < bEnd) {
+        conflicts.push({
+          type: 'deadline-overlap',
+          severity: 'critical',
+          description: `Events "${a.title}" and "${b.title}" overlap in schedule.`,
+          involvedGoalIds: [a._id.toString(), b._id.toString()],
+          suggestion: 'Reschedule one of the overlapping events to avoid a time conflict.',
+        });
+      }
+    }
+  }
 
   // Check deadline overlaps
   const goalsWithDeadlines = goals.filter((g) => g.deadline);
