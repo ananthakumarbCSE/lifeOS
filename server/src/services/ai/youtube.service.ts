@@ -2,6 +2,7 @@ import { AIAnalysis } from '../../models/AIAnalysis.model';
 import { createAppError } from '../../middleware/error-handler.middleware';
 import { logger } from '../../utils/logger';
 import { generateYouTubeRoadmap } from './youtube-ai.service';
+import type { FetchParams, TranscriptConfig } from 'youtube-transcript-plus';
 
 export interface RoadmapStep {
   order: number;
@@ -135,14 +136,70 @@ interface TranscriptResult {
   language: string;
 }
 
+function createLoggedFetch(stage: 'watch' | 'player' | 'transcript') {
+  return async (params: FetchParams): Promise<Response> => {
+    const startedAt = Date.now();
+
+    // Remove query parameters so API keys and tokens are never logged.
+    let safeUrl = '[invalid-url]';
+    try {
+      const url = new URL(params.url);
+      safeUrl = `${url.origin}${url.pathname}`;
+    } catch {
+      // Keep the fallback URL.
+    }
+
+    try {
+      const response = await fetch(params.url, {
+        method: params.method ?? 'GET',
+        headers: {
+          'User-Agent': params.userAgent ?? BROWSER_USER_AGENT,
+          ...(params.lang ? { 'Accept-Language': params.lang } : {}),
+          ...(params.headers ?? {}),
+        },
+        ...(params.body && params.method === 'POST'
+          ? { body: params.body }
+          : {}),
+      });
+
+      logger.info('YouTube transcript HTTP response', {
+        stage,
+        method: params.method ?? 'GET',
+        status: response.status,
+        ok: response.ok,
+        contentType: response.headers.get('content-type'),
+        durationMs: Date.now() - startedAt,
+        url: safeUrl,
+      });
+
+      return response;
+    } catch (error) {
+      logger.error('YouTube transcript HTTP request failed', {
+        stage,
+        method: params.method ?? 'GET',
+        url: safeUrl,
+        durationMs: Date.now() - startedAt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      throw error;
+    }
+  };
+}
+
 async function fetchCleanedTranscript(videoId: string): Promise<TranscriptResult> {
   const { fetchTranscript } = await import('youtube-transcript-plus');
-
+  const transcriptConfig: TranscriptConfig = {
+    userAgent: BROWSER_USER_AGENT,
+    videoFetch: createLoggedFetch('watch'),
+    playerFetch: createLoggedFetch('player'),
+    transcriptFetch: createLoggedFetch('transcript'),
+  };
   // Strategy 1: Prefer English captions first so multilingual videos don't return alphabetical first track (e.g. Arabic)
   try {
     const enSegments = await fetchTranscript(videoId, {
+      ...transcriptConfig,
       lang: 'en',
-      userAgent: BROWSER_USER_AGENT,
     });
     if (enSegments && enSegments.length > 0) {
       const cleaned = cleanTranscriptText(enSegments);
@@ -166,9 +223,7 @@ async function fetchCleanedTranscript(videoId: string): Promise<TranscriptResult
 
   // Strategy 2: Auto-detect any available caption track (e.g. non-English lectures)
   try {
-    const anySegments = await fetchTranscript(videoId, {
-      userAgent: BROWSER_USER_AGENT,
-    });
+    const anySegments = await fetchTranscript(videoId, transcriptConfig);
 
     if (!anySegments || anySegments.length === 0) {
       throw createAppError('No captions or transcript are available for this video.', 422);
