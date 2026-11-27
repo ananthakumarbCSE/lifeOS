@@ -20,7 +20,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   function handleBrainDumpApproved() {
     closeBrainDump();
-    // Force page reload to refresh canvas data
     window.location.reload();
   }
 
@@ -30,12 +29,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="h-screen flex overflow-hidden">
+    <div className="h-screen flex overflow-hidden relative">
+      {/* Ambient Frutiger Aero top-right glass light refraction */}
+      <div
+        className="pointer-events-none fixed -top-28 right-1/4 w-[28rem] h-56 rounded-full opacity-30 blur-3xl z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse, rgba(56, 189, 248, 0.45) 0%, rgba(16, 185, 129, 0.25) 50%, transparent 75%)',
+        }}
+        aria-hidden="true"
+      />
+
       <Sidebar />
 
       <div
-        className="flex-1 flex flex-col transition-all duration-200"
-        style={{ marginLeft: sidebarOpen ? '14rem' : '4rem' }}
+        className="flex-1 flex flex-col transition-all duration-200 relative z-10 min-w-0"
+        style={{ marginLeft: sidebarOpen ? '15rem' : '4rem' }}
       >
         <TopBar />
         <main className="flex-1 overflow-hidden">

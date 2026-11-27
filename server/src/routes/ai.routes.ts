@@ -10,6 +10,7 @@ import {
   weeklyPlan,
   agentPlan,
   executeAgent,
+  rejectAgent,
   listAgentRuns,
   listAgentMemory,
 } from '../controllers/ai.controller';
@@ -40,6 +41,7 @@ router.post('/agent/plan', aiRateLimiter, validate(agentPlanSchema), agentPlan);
 router.post('/brain-dump/approve', validate(approveAnalysisSchema), approveBrainDump);
 router.post('/youtube/approve', validate(approveAnalysisSchema), approveYouTube);
 router.post('/agent/execute', validate(approveAnalysisSchema), executeAgent);
+router.post('/agent/reject', validate(approveAnalysisSchema), rejectAgent);
 
 // Read-only endpoints.
 router.get('/agent/runs', listAgentRuns);

@@ -1,8 +1,12 @@
 import { AIAnalysis } from '../../models/AIAnalysis.model';
-import { createAppError } from '../../middleware/error-handler.middleware';
+import { createAppError, type AppError } from '../../middleware/error-handler.middleware';
 import { logger } from '../../utils/logger';
 import { generateYouTubeRoadmap } from './youtube-ai.service';
-import type { FetchParams, TranscriptConfig } from 'youtube-transcript-plus';
+import {
+  fetchYouTubeTranscript,
+  TranscriptError,
+  type TranscriptFetchOptions,
+} from './youtube-transcript.service';
 
 export interface RoadmapStep {
   order: number;
@@ -114,7 +118,10 @@ async function fetchVideoMetadata(canonicalUrl: string): Promise<VideoMetadata> 
       signal: AbortSignal.timeout(8000),
     });
 
-    if (response.status === 401 || response.status === 403 || response.status === 404) {
+    // 404 is the only oEmbed status that reliably means "video does not exist".
+    // 401/403 are also returned for public videos with embedding disabled, so the
+    // Innertube player response decides those cases instead.
+    if (response.status === 404) {
       return { unavailable: true };
     }
 
@@ -136,145 +143,59 @@ interface TranscriptResult {
   language: string;
 }
 
-function createLoggedFetch(stage: 'watch' | 'player' | 'transcript') {
-  return async (params: FetchParams): Promise<Response> => {
-    const startedAt = Date.now();
-
-    // Remove query parameters so API keys and tokens are never logged.
-    let safeUrl = '[invalid-url]';
-    try {
-      const url = new URL(params.url);
-      safeUrl = `${url.origin}${url.pathname}`;
-    } catch {
-      // Keep the fallback URL.
-    }
-
-    try {
-      const response = await fetch(params.url, {
-        method: params.method ?? 'GET',
-        headers: {
-          'User-Agent': params.userAgent ?? BROWSER_USER_AGENT,
-          ...(params.lang ? { 'Accept-Language': params.lang } : {}),
-          ...(params.headers ?? {}),
-        },
-        ...(params.body && params.method === 'POST'
-          ? { body: params.body }
-          : {}),
-      });
-
-      logger.info('YouTube transcript HTTP response', {
-        stage,
-        method: params.method ?? 'GET',
-        status: response.status,
-        ok: response.ok,
-        contentType: response.headers.get('content-type'),
-        durationMs: Date.now() - startedAt,
-        url: safeUrl,
-      });
-
-      return response;
-    } catch (error) {
-      logger.error('YouTube transcript HTTP request failed', {
-        stage,
-        method: params.method ?? 'GET',
-        url: safeUrl,
-        durationMs: Date.now() - startedAt,
-        error: error instanceof Error ? error.message : String(error),
-      });
-
-      throw error;
-    }
-  };
+/**
+ * Maps precise transcript failure codes to operational HTTP errors with clear,
+ * user-facing messages. Rate limiting/blocking is no longer reported as a
+ * deleted video (the original production bug).
+ */
+export function toTranscriptAppError(error: TranscriptError): AppError {
+  switch (error.code) {
+    case 'UNAVAILABLE':
+      return createAppError('This YouTube video is unavailable or has been removed.', 404);
+    case 'PRIVATE':
+      return createAppError('This YouTube video is private. Only public videos can be processed.', 404);
+    case 'AGE_RESTRICTED':
+      return createAppError('This YouTube video is age-restricted, so its transcript cannot be retrieved without signing in.', 422);
+    case 'CAPTIONS_DISABLED':
+      return createAppError('This video does not have captions/transcripts enabled.', 422);
+    case 'EMPTY':
+      return createAppError('YouTube returned an empty transcript for this video. Please try another video.', 422);
+    case 'RATE_LIMITED':
+      return createAppError('YouTube is temporarily rate-limiting transcript requests from this server. Please try again in a few minutes.', 503);
+    case 'BLOCKED':
+      return createAppError('YouTube blocked transcript access from this server. Please try again later.', 503);
+    case 'TIMEOUT':
+      return createAppError('YouTube did not respond in time while fetching the transcript. Please try again.', 504);
+    case 'NETWORK':
+    default:
+      return createAppError('Could not connect to YouTube to fetch the transcript. Please try again.', 503);
+  }
 }
 
-async function fetchCleanedTranscript(videoId: string): Promise<TranscriptResult> {
-  const { fetchTranscript } = await import('youtube-transcript-plus');
-  const transcriptConfig: TranscriptConfig = {
-    userAgent: BROWSER_USER_AGENT,
-    videoFetch: createLoggedFetch('watch'),
-    playerFetch: createLoggedFetch('player'),
-    transcriptFetch: createLoggedFetch('transcript'),
-  };
-  // Strategy 1: Prefer English captions first so multilingual videos don't return alphabetical first track (e.g. Arabic)
+export async function fetchCleanedTranscript(
+  videoId: string,
+  options: TranscriptFetchOptions = {}
+): Promise<TranscriptResult> {
   try {
-    const enSegments = await fetchTranscript(videoId, {
-      ...transcriptConfig,
-      lang: 'en',
-    });
-    if (enSegments && enSegments.length > 0) {
-      const cleaned = cleanTranscriptText(enSegments);
-      if (cleaned.length >= 40) {
-        return { text: cleaned, language: enSegments[0]?.lang || 'en' };
-      }
-    }
-  } catch (enError) {
-    const msg = enError instanceof Error ? enError.message : String(enError);
-    if (isUnavailableVideoError(msg)) {
-      throw createAppError('This YouTube video is private, deleted, or unavailable.', 404);
-    }
-    if (isCaptionsDisabledError(msg)) {
-      throw createAppError('This video does not have captions/transcripts enabled.', 422);
-    }
-    if (isYouTubeBlockedError(msg)) {
-      throw createAppError('YouTube temporarily blocked transcript retrieval. Please try again shortly.', 503);
-    }
-    // Otherwise (e.g. language 'en' not available), fall through to Strategy 2
-  }
-
-  // Strategy 2: Auto-detect any available caption track (e.g. non-English lectures)
-  try {
-    const anySegments = await fetchTranscript(videoId, transcriptConfig);
-
-    if (!anySegments || anySegments.length === 0) {
-      throw createAppError('No captions or transcript are available for this video.', 422);
-    }
-
-    const cleaned = cleanTranscriptText(anySegments);
-    if (cleaned.length < 40) {
+    const result = await fetchYouTubeTranscript(videoId, options);
+    if (result.text.length < 40) {
       throw createAppError('This video transcript is too short to generate a meaningful roadmap.', 422);
     }
-
-    return { text: cleaned, language: anySegments[0]?.lang || 'unknown' };
+    return { text: result.text, language: result.language };
   } catch (error) {
-    if (error && typeof error === 'object' && 'isOperational' in error) {
-      throw error;
+    if (error instanceof TranscriptError) {
+      logger.error('Failed to fetch YouTube transcript', {
+        videoId,
+        code: error.code,
+        httpStatus: error.httpStatus,
+        client: error.client,
+        error: error.message,
+        environment: process.env.NODE_ENV,
+      });
+      throw toTranscriptAppError(error);
     }
-
-    const msg = error instanceof Error ? error.message : String(error);
-    logger.error('Failed to fetch YouTube transcript:', {
-      videoId,
-      error: msg,
-      errorName: error instanceof Error ? error.name : typeof error,
-      environment: process.env.NODE_ENV,
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    if (isUnavailableVideoError(msg)) {
-      throw createAppError('This YouTube video is private, deleted, or unavailable.', 404);
-    }
-    if (isYouTubeBlockedError(msg)) {
-      throw createAppError('YouTube temporarily blocked transcript retrieval. Please try again shortly.', 503);
-    }
-    throw createAppError(
-      'Could not retrieve video transcript. The video may not have captions available or may restrict transcript access.',
-      422
-    );
+    throw error;
   }
-}
-
-function isUnavailableVideoError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return lower.includes('unavailable') || lower.includes('private') || lower.includes('does not exist');
-}
-
-function isCaptionsDisabledError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return lower.includes('disabled') || lower.includes('no transcripts are available');
-}
-
-function isYouTubeBlockedError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return lower.includes('too many requests') || lower.includes('captcha') || lower.includes('blocked');
 }
 
 export async function extractFromYouTube(

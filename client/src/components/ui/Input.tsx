@@ -16,7 +16,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="text-sm font-medium text-[var(--color-text-secondary)]"
+            className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]"
           >
             {label}
           </label>
@@ -25,13 +25,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={`
-            w-full px-3 py-2 text-sm
-            bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]
-            border rounded-[var(--radius-md)]
+            w-full px-3.5 py-2.5 text-sm
+            aero-input-well text-[var(--color-text-primary)]
+            rounded-[var(--radius-md)]
             placeholder:text-[var(--color-text-muted)]
-            focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent
-            transition-colors duration-150
-            ${error ? 'border-[var(--color-danger)]' : 'border-[var(--color-border-default)]'}
+            focus:outline-none
+            transition-all duration-200
+            ${error ? '!border-[var(--color-danger)]' : ''}
             ${className}
           `}
           aria-invalid={error ? 'true' : undefined}

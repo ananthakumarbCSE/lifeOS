@@ -55,52 +55,114 @@ export function ProgressDashboard() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center h-full"><Spinner size="lg" /></div>;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
   if (!progress) return null;
 
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-auto">
-      <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">Progress</h1>
-
-      {displayError && <p className="text-sm text-[var(--color-danger)]">{displayError}</p>}
-
-      {/* Stats row */}
-      <div className="grid grid-cols-4 gap-4">
-        <StatCard label="Goals" value={progress.goals.total} sub={`${progress.goals.completed} completed`} color="var(--color-accent)" />
-        <StatCard label="Tasks" value={progress.tasks.total} sub={`${progress.tasks.completionRate}% done`} color="var(--color-node-task)" />
-        <StatCard label="Projects" value={progress.projects.total} sub={`${progress.projects.active} active`} color="var(--color-node-project)" />
-        <StatCard label="Avg Completion" value={`${progress.goals.averageCompletion}%`} sub="across all goals" color="var(--color-success)" />
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-white">Progress</h1>
+        <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+          Real-time execution analytics, conflict detection, and workspace activity.
+        </p>
       </div>
 
-      {/* Goal status breakdown */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-[var(--radius-lg)]">
-          <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">Goal Status</h3>
-          <div className="space-y-2">
+      {displayError && (
+        <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 px-3.5 py-2 rounded-xl" role="alert">
+          {displayError}
+        </p>
+      )}
+
+      {/* KPI Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Goals"
+          value={progress.goals.total}
+          sub={`${progress.goals.completed} completed`}
+          accentColor="#10B981"
+          dotClass="bg-emerald-400 shadow-[0_0_8px_#10B981]"
+        />
+        <StatCard
+          label="Tasks"
+          value={progress.tasks.total}
+          sub={`${progress.tasks.completionRate}% done`}
+          accentColor="#38BDF8"
+          dotClass="bg-sky-400 shadow-[0_0_8px_#38BDF8]"
+        />
+        <StatCard
+          label="Projects"
+          value={progress.projects.total}
+          sub={`${progress.projects.active} active`}
+          accentColor="#8B5CF6"
+          dotClass="bg-violet-400 shadow-[0_0_8px_#8B5CF6]"
+        />
+        <StatCard
+          label="Avg Completion"
+          value={`${progress.goals.averageCompletion}%`}
+          sub="across all goals"
+          accentColor="#34D399"
+          dotClass="bg-emerald-300 shadow-[0_0_8px_#34D399]"
+        />
+      </div>
+
+      {/* Goal Status & Category Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-5 aero-card">
+          <h3 className="text-sm font-semibold text-white mb-4">Goal Status</h3>
+          <div className="space-y-3">
             {(['planned', 'active', 'completed', 'blocked'] as const).map((status) => {
               const count = progress.goals[status];
               const pct = progress.goals.total > 0 ? (count / progress.goals.total) * 100 : 0;
-              const colors: Record<string, string> = { planned: 'var(--color-text-muted)', active: 'var(--color-info)', completed: 'var(--color-success)', blocked: 'var(--color-danger)' };
+              const colors: Record<string, string> = {
+                planned: '#64748B',
+                active: '#38BDF8',
+                completed: '#10B981',
+                blocked: '#F43F5E',
+              };
               return (
                 <div key={status} className="flex items-center gap-3">
-                  <span className="w-16 text-xs text-[var(--color-text-secondary)] capitalize">{status}</span>
-                  <div className="flex-1 h-2 bg-[var(--color-bg-elevated)] rounded-full overflow-hidden">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: colors[status] }} />
+                  <span className="w-20 text-xs font-medium text-[var(--color-text-secondary)] capitalize">
+                    {status}
+                  </span>
+                  <div className="flex-1 h-2.5 bg-slate-950/70 rounded-full overflow-hidden border border-white/[0.06]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: colors[status],
+                        boxShadow: `0 0 10px ${colors[status]}`,
+                      }}
+                    />
                   </div>
-                  <span className="w-8 text-xs text-[var(--color-text-muted)] text-right">{count}</span>
+                  <span className="w-8 text-xs font-mono text-[var(--color-text-secondary)] text-right">
+                    {count}
+                  </span>
                 </div>
               );
             })}
           </div>
         </div>
 
-        <div className="p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-[var(--radius-lg)]">
-          <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-3">By Category</h3>
-          <div className="space-y-2">
+        <div className="p-5 aero-card">
+          <h3 className="text-sm font-semibold text-white mb-4">By Category</h3>
+          <div className="space-y-2.5">
             {Object.entries(progress.categoryBreakdown).map(([cat, data]) => (
-              <div key={cat} className="flex items-center justify-between">
-                <span className="text-xs text-[var(--color-text-secondary)]">{CATEGORY_LABELS[cat as GoalCategory] || cat}</span>
-                <span className="text-xs text-[var(--color-text-muted)]">{data.completed}/{data.total}</span>
+              <div
+                key={cat}
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/55 border border-white/[0.06]"
+              >
+                <span className="text-xs font-medium text-[var(--color-text-primary)]">
+                  {CATEGORY_LABELS[cat as GoalCategory] || cat}
+                </span>
+                <span className="text-xs font-mono text-emerald-300">
+                  {data.completed}/{data.total}
+                </span>
               </div>
             ))}
           </div>
@@ -108,10 +170,13 @@ export function ProgressDashboard() {
       </div>
 
       {/* Conflicts */}
-      <div className="space-y-3">
+      <div className="aero-card p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
-            Conflicts {conflicts.length > 0 && <span className="text-[var(--color-danger)]">({conflicts.length})</span>}
+          <h3 className="text-sm font-semibold text-white">
+            Conflicts{' '}
+            {conflicts.length > 0 && (
+              <span className="text-rose-400">({conflicts.length})</span>
+            )}
           </h3>
           <Button variant="secondary" size="sm" onClick={handleDetectConflicts} loading={detecting}>
             Detect Conflicts
@@ -119,26 +184,32 @@ export function ProgressDashboard() {
         </div>
 
         {conflicts.length === 0 && (
-          <p className="text-sm text-[var(--color-text-muted)] py-4 text-center">No active conflicts detected.</p>
+          <p className="text-xs text-[var(--color-text-muted)] py-4 text-center">
+            No active conflicts detected.
+          </p>
         )}
 
         {conflicts.map((conflict) => (
           <div
             key={conflict._id}
-            className={`p-3 border rounded-[var(--radius-md)] space-y-2 ${
+            className={`p-4 border rounded-2xl space-y-2 ${
               conflict.severity === 'critical'
-                ? 'border-[var(--color-danger)] bg-[var(--color-danger-bg)]'
-                : 'border-[var(--color-warning)] bg-[var(--color-warning-bg)]'
+                ? 'border-rose-400/45 bg-rose-500/12'
+                : 'border-amber-400/45 bg-amber-500/12'
             }`}
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-[var(--color-text-primary)] uppercase">
+                <p className="text-xs font-bold text-white uppercase tracking-wider">
                   {conflict.severity === 'critical' ? '🔴' : '⚠️'} {conflict.type.replace(/-/g, ' ')}
                 </p>
-                <p className="text-xs text-[var(--color-text-secondary)] mt-1">{conflict.description}</p>
+                <p className="text-xs text-[var(--color-text-primary)] mt-1 leading-relaxed">
+                  {conflict.description}
+                </p>
                 {conflict.suggestion && (
-                  <p className="text-[10px] text-[var(--color-text-muted)] mt-1 italic">💡 {conflict.suggestion}</p>
+                  <p className="text-[11px] text-[var(--color-text-secondary)] mt-1.5 italic">
+                    💡 {conflict.suggestion}
+                  </p>
                 )}
               </div>
               <Button variant="ghost" size="sm" onClick={() => handleResolveConflict(conflict._id)}>
@@ -150,15 +221,17 @@ export function ProgressDashboard() {
       </div>
 
       {/* Recent Activity */}
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium text-[var(--color-text-primary)]">Recent Activity</h3>
-        <div className="space-y-1">
+      <div className="aero-card p-5 space-y-3">
+        <h3 className="text-sm font-semibold text-white">Recent Activity</h3>
+        <div className="divide-y divide-white/[0.06]">
           {progress.recentActivity.slice(0, 10).map((activity, i) => (
-            <div key={i} className="flex items-center gap-3 py-1.5 text-xs text-[var(--color-text-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--color-accent)] flex-shrink-0" />
-              <span className="capitalize">{activity.action}</span>
-              <span className="text-[var(--color-text-secondary)]">{activity.entityType}</span>
-              <span className="ml-auto text-[10px]">{new Date(activity.createdAt).toLocaleString()}</span>
+            <div key={i} className="flex items-center gap-3 py-2 text-xs text-[var(--color-text-secondary)]">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981] flex-shrink-0" />
+              <span className="capitalize font-medium text-white">{activity.action}</span>
+              <span className="text-sky-300">{activity.entityType}</span>
+              <span className="ml-auto text-[10px] font-mono text-[var(--color-text-muted)]">
+                {new Date(activity.createdAt).toLocaleString()}
+              </span>
             </div>
           ))}
         </div>
@@ -167,12 +240,29 @@ export function ProgressDashboard() {
   );
 }
 
-function StatCard({ label, value, sub, color }: { label: string; value: string | number; sub: string; color: string }) {
+function StatCard({
+  label,
+  value,
+  sub,
+  accentColor,
+  dotClass,
+}: {
+  label: string;
+  value: string | number;
+  sub: string;
+  accentColor: string;
+  dotClass: string;
+}) {
   return (
-    <div className="p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-[var(--radius-lg)]">
-      <p className="text-xs text-[var(--color-text-muted)] mb-1">{label}</p>
-      <p className="text-2xl font-semibold" style={{ color }}>{value}</p>
-      <p className="text-[10px] text-[var(--color-text-muted)] mt-1">{sub}</p>
+    <div className="p-5 aero-card space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-[var(--color-text-secondary)]">{label}</p>
+        <span className={`w-2.5 h-2.5 rounded-full ${dotClass}`} />
+      </div>
+      <p className="text-3xl font-bold tracking-tight" style={{ color: accentColor }}>
+        {value}
+      </p>
+      <p className="text-[11px] text-[var(--color-text-muted)]">{sub}</p>
     </div>
   );
 }

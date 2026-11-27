@@ -24,6 +24,7 @@ import { WarningNode } from './nodes/WarningNode';
 import { apiClient } from '@/lib/api-client';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Spinner } from '@/components/ui/Spinner';
+import { useUIStore } from '@/store/ui.store';
 
 const nodeTypes = {
   goalNode: GoalNode,
@@ -116,11 +117,14 @@ function normalizeEdges(rawEdges: Edge[]): Edge[] {
     style: {
       stroke: edge.data?.relationshipType === 'blocks'
         ? 'var(--color-danger)'
-        : 'var(--color-text-muted)',
-      strokeWidth: edge.data?.relationshipType === 'blocks' ? 2.5 : 2,
-      opacity: 0.9,
+        : 'rgba(129, 140, 248, 0.72)',
+      strokeWidth: edge.data?.relationshipType === 'blocks' ? 2.5 : 2.2,
+      opacity: 0.92,
     },
-    markerEnd: { type: 'arrowclosed', color: edge.data?.relationshipType === 'blocks' ? 'var(--color-danger)' : 'var(--color-text-muted)' },
+    markerEnd: {
+      type: 'arrowclosed',
+      color: edge.data?.relationshipType === 'blocks' ? 'var(--color-danger)' : '#818CF8',
+    },
   }));
 }
 
@@ -129,6 +133,7 @@ export function CanvasView() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
   const pendingPositions = useRef<Map<string, { nodeId: string; type: string; position: { x: number; y: number } }>>(new Map());
+  const { openBrainDump, openAgent } = useUIStore();
 
   useEffect(() => {
     async function loadCanvas() {
@@ -231,88 +236,142 @@ export function CanvasView() {
   }
 
   return (
-    <div className="w-full h-full canvas-surface">
-      <div className="canvas-actions">
-        <button type="button" className="canvas-action" onClick={handleOrganize} title="Arrange nodes into spatial clusters">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 7h5M15 7h5M9 7l3 0M12 7v5M7 17h10M12 12v5" />
-            <circle cx="4" cy="7" r="2" /><circle cx="20" cy="7" r="2" /><circle cx="12" cy="17" r="2" />
-          </svg>
-          Organize
-        </button>
-      </div>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={handleNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        nodeTypes={nodeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.18, minZoom: 0.42 }}
-        minZoom={0.2}
-        maxZoom={1.8}
-        defaultViewport={{ x: 0, y: 0, zoom: 0.7 }}
-        panOnScroll
-        selectionOnDrag
-        defaultEdgeOptions={{
-          type: 'default',
-          animated: false,
-          style: { stroke: 'var(--color-text-muted)', strokeWidth: 2, opacity: 0.9 },
-          markerEnd: { type: 'arrowclosed', color: 'var(--color-text-muted)' },
-        }}
-        connectionLineStyle={{ stroke: 'var(--color-accent)', strokeWidth: 2, strokeDasharray: '6 5' }}
-        proOptions={{ hideAttribution: true }}
-        className="bg-[var(--color-bg-primary)]"
-      >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={22}
-          size={1}
-          color="var(--color-border-muted)"
-        />
-        <Controls
-          showInteractive={false}
-          className="!bg-[var(--color-bg-surface)] !border-[var(--color-border-default)]"
-        />
-        <MiniMap
-          nodeStrokeWidth={3}
-          nodeColor={(node) => {
-            const colorMap: Record<string, string> = {
-              goalNode: 'var(--color-node-goal)',
-              taskNode: 'var(--color-node-task)',
-              projectNode: 'var(--color-node-project)',
-              eventNode: 'var(--color-node-event)',
-              warningNode: 'var(--color-node-warning)',
-            };
-            return colorMap[node.type || ''] || '#666';
-          }}
-          className="!bg-[var(--color-bg-surface)]"
-        />
-        <div className="canvas-legend" aria-label="Canvas node types">
-          <span className="canvas-legend__title">Life map</span>
-          <span><i className="canvas-legend__dot canvas-legend__dot--goal" />Goals</span>
-          <span><i className="canvas-legend__dot canvas-legend__dot--task" />Tasks</span>
-          <span><i className="canvas-legend__dot canvas-legend__dot--project" />Projects</span>
-          <span><i className="canvas-legend__dot canvas-legend__dot--event" />Events</span>
+    <div className="w-full h-full flex flex-col px-5 pt-4 pb-5 gap-3">
+      {/* Dimensional Page Header matching reference image */}
+      <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white drop-shadow-sm leading-tight">
+            Canvas
+          </h1>
+          <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+            Visualize your goals, projects and tasks in one intelligent workspace.
+          </p>
         </div>
-      </ReactFlow>
 
-      {hasLoaded && nodes.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="text-center space-y-3 pointer-events-auto">
-            <div className="w-16 h-16 rounded-full bg-[var(--color-bg-elevated)] flex items-center justify-center mx-auto shadow-[var(--shadow-md)]">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3a6 6 0 0 0-6 6c0 4 6 9 6 9s6-5 6-9a6 6 0 0 0-6-6z" />
-              </svg>
-            </div>
-            <h3 className="text-base font-medium text-[var(--color-text-primary)]">Your canvas is empty</h3>
-            <p className="text-sm text-[var(--color-text-muted)] max-w-xs">
-              Use Brain Dump to describe your goals in natural language, or create nodes manually.
-            </p>
-          </div>
+        {/* Right Toolbar Pills */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openBrainDump}
+            className="canvas-action"
+            title="Add goals or tasks with Brain Dump"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add
+          </button>
+          <button
+            type="button"
+            className="canvas-action"
+            onClick={handleOrganize}
+            title="Arrange nodes into spatial clusters"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-sky-300">
+              <path d="M12 2l1.8 5.4L19 9.2l-5.2 1.8L12 16.4l-1.8-5.4L5 9.2l5.2-1.8L12 2z" />
+            </svg>
+            Organize
+          </button>
+          <button
+            type="button"
+            onClick={openAgent}
+            className="canvas-action"
+            title="Open AI Planning Agent"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-violet-300">
+              <polygon points="12 2 2 7 12 12 22 7 12 2" />
+              <polyline points="2 17 12 22 22 17" />
+              <polyline points="2 12 12 17 22 12" />
+            </svg>
+            Agent
+          </button>
         </div>
-      )}
+      </div>
+
+      {/* Main Interactive Glass Canvas Frame */}
+      <div className="flex-1 min-h-0 w-full canvas-surface">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          nodeTypes={nodeTypes}
+          fitView
+          fitViewOptions={{ padding: 0.18, minZoom: 0.42 }}
+          minZoom={0.2}
+          maxZoom={1.8}
+          defaultViewport={{ x: 0, y: 0, zoom: 0.7 }}
+          panOnScroll
+          selectionOnDrag
+          defaultEdgeOptions={{
+            type: 'default',
+            animated: false,
+            style: { stroke: 'rgba(129, 140, 248, 0.72)', strokeWidth: 2.2, opacity: 0.92 },
+            markerEnd: { type: 'arrowclosed', color: '#818CF8' },
+          }}
+          connectionLineStyle={{ stroke: 'var(--color-cyan)', strokeWidth: 2.2, strokeDasharray: '6 5' }}
+          proOptions={{ hideAttribution: true }}
+          className="bg-transparent"
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={24}
+            size={1.2}
+            color="rgba(148, 163, 184, 0.18)"
+          />
+          <Controls
+            showInteractive={false}
+          />
+          <MiniMap
+            position="top-right"
+            nodeStrokeWidth={3}
+            maskColor="rgba(6, 10, 20, 0.65)"
+            nodeColor={(node) => {
+              const colorMap: Record<string, string> = {
+                goalNode: '#10B981',
+                projectNode: '#8B5CF6',
+                taskNode: '#38BDF8',
+                eventNode: '#F59E0B',
+                warningNode: '#F43F5E',
+              };
+              return colorMap[node.type || ''] || '#64748B';
+            }}
+          />
+          <div className="canvas-legend" aria-label="Canvas node types">
+            <span className="canvas-legend__title">Life map</span>
+            <span><i className="canvas-legend__dot canvas-legend__dot--goal" />Goals</span>
+            <span><i className="canvas-legend__dot canvas-legend__dot--project" />Projects</span>
+            <span><i className="canvas-legend__dot canvas-legend__dot--task" />Tasks</span>
+            <span><i className="canvas-legend__dot canvas-legend__dot--event" />Events</span>
+          </div>
+        </ReactFlow>
+
+        {hasLoaded && nodes.length === 0 && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="aero-card p-8 text-center space-y-4 pointer-events-auto max-w-sm">
+              <div
+                className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto border border-emerald-300/35"
+                style={{
+                  background: 'radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.35), rgba(56, 189, 248, 0.15))',
+                  boxShadow: '0 8px 24px rgba(16, 185, 129, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
+                }}
+              >
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3a6 6 0 0 0-6 6c0 4 6 9 6 9s6-5 6-9a6 6 0 0 0-6-6z" />
+                </svg>
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-semibold text-white">Your canvas is empty</h3>
+                <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                  Use Brain Dump to describe your goals in natural language, extract a YouTube roadmap, or ask the AI Agent to build your plan.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

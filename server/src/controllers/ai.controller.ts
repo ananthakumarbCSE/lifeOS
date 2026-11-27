@@ -4,7 +4,7 @@ import { classifyEisenhower } from '../services/ai/eisenhower.service';
 import { detectConflicts } from '../services/ai/conflict.service';
 import { extractFromYouTube } from '../services/ai/youtube.service';
 import { generateWeeklyPlan } from '../services/ai/weekly.service';
-import { createAgentPlan, executeAgentPlan } from '../services/ai/agent.service';
+import { createAgentPlan, executeAgentPlan, rejectAgentPlan } from '../services/ai/agent.service';
 import { AIAnalysis } from '../models/AIAnalysis.model';
 import { Goal } from '../models/Goal.model';
 import { Task } from '../models/Task.model';
@@ -266,6 +266,15 @@ export async function agentPlan(req: Request, res: Response, next: NextFunction)
 export async function executeAgent(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const result = await executeAgentPlan(req.user!.userId, req.body.analysisId);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function rejectAgent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await rejectAgentPlan(req.user!.userId, req.body.analysisId);
     res.json(result);
   } catch (error) {
     next(error);

@@ -16,6 +16,13 @@ export interface GeminiRequest {
   prompt: string;
   systemInstruction?: string;
   responseSchema?: Record<string, unknown>;
+  /**
+   * When true, uses native JSON mode (`responseMimeType: 'application/json'`) without
+   * attaching the OpenAPI `responseSchema` FSM. This avoids Gemini Flash-Lite's
+   * constrained-decoding repetition bug on schemas with many optional properties,
+   * while the caller validates the parsed JSON with Zod.
+   */
+  useJsonModeWithoutSchema?: boolean;
 }
 
 export interface GeminiResponse {
@@ -37,10 +44,13 @@ export async function generateStructuredOutput(request: GeminiRequest): Promise<
     ])
   );
 
-  const config = {
+  const isJsonOutput = Boolean(request.responseSchema || request.useJsonModeWithoutSchema);
+  const config: Record<string, unknown> = {
     systemInstruction: request.systemInstruction || 'You are a helpful productivity and planning assistant.',
-    responseMimeType: request.responseSchema ? 'application/json' : 'text/plain',
-    responseSchema: request.responseSchema,
+    responseMimeType: isJsonOutput ? 'application/json' : 'text/plain',
+    ...(request.responseSchema && !request.useJsonModeWithoutSchema
+      ? { responseSchema: request.responseSchema }
+      : {}),
     maxOutputTokens: 4096,
   };
 
@@ -61,7 +71,7 @@ export async function generateStructuredOutput(request: GeminiRequest): Promise<
         const text = response.text || '';
         let parsed: Record<string, unknown> | null = null;
 
-        if (request.responseSchema) {
+        if (isJsonOutput) {
           try {
             const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
             parsed = JSON.parse(cleaned);

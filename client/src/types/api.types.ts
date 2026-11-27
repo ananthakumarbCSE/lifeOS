@@ -118,12 +118,31 @@ export interface YouTubeExtractionResponse {
   }>;
 }
 
+export type AgentActionType =
+  | 'create_goal'
+  | 'create_project'
+  | 'create_task'
+  | 'update_goal'
+  | 'update_project'
+  | 'update_task'
+  | 'connect_task_to_goal'
+  | 'connect_task_to_project'
+  | 'create_task_dependency'
+  | 'update_task_relationship';
+
 export interface AgentAction {
-  type: 'create_task' | 'update_task';
+  type: AgentActionType;
+  refId?: string;
   goalId?: string;
+  projectId?: string;
   taskId?: string;
+  sourceTaskId?: string;
+  targetTaskId?: string;
+  connectionId?: string;
+  relationshipType?: 'depends-on' | 'blocks' | 'related-to' | 'part-of';
   title?: string;
   description?: string;
+  category?: string;
   status?: 'planned' | 'active' | 'completed' | 'blocked';
   priority?: 'critical' | 'high' | 'medium' | 'low';
   estimatedHours?: number;

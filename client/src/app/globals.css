@@ -1,65 +1,84 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Silent Coder Color Palette */
-  --color-bg-primary: #0D1117;
-  --color-bg-surface: #161B22;
-  --color-bg-elevated: #1C2128;
-  --color-bg-hover: #21262D;
-  --color-bg-active: #262C36;
+  /* Dark Skeuomorphism × Frutiger Aero × Modern Minimalism Palette */
+  --color-bg-primary: #070B16;
+  --color-bg-surface: #0D1527;
+  --color-bg-elevated: #131E36;
+  --color-bg-hover: #1A2744;
+  --color-bg-active: #213256;
 
-  --color-accent: #2E8B57;
-  --color-accent-hover: #3BA06A;
-  --color-accent-muted: #2E8B5733;
+  /* Primary Accent: Emerald Green */
+  --color-accent: #10B981;
+  --color-accent-hover: #34D399;
+  --color-accent-muted: rgba(16, 185, 129, 0.18);
 
-  --color-text-primary: #E6EDF3;
-  --color-text-secondary: #8B949E;
-  --color-text-muted: #6E7681;
-  --color-text-inverse: #0D1117;
+  /* Secondary & Additional Accents: Electric Cyan & Soft Violet */
+  --color-cyan: #38BDF8;
+  --color-cyan-muted: rgba(56, 189, 248, 0.18);
+  --color-violet: #8B5CF6;
+  --color-violet-muted: rgba(139, 92, 246, 0.22);
 
-  --color-border-default: #30363D;
-  --color-border-muted: #21262D;
-  --color-border-accent: #2E8B57;
+  /* Typography Colors */
+  --color-text-primary: #F1F5F9;
+  --color-text-secondary: #94A3B8;
+  --color-text-muted: #64748B;
+  --color-text-inverse: #060A14;
 
-  --color-warning: #D97706;
-  --color-warning-bg: #D9770615;
-  --color-danger: #DC2626;
-  --color-danger-bg: #DC262615;
-  --color-success: #16A34A;
-  --color-success-bg: #16A34A15;
-  --color-info: #3B82F6;
-  --color-info-bg: #3B82F615;
+  /* Borders with restrained luminosity */
+  --color-border-default: rgba(148, 163, 184, 0.16);
+  --color-border-muted: rgba(148, 163, 184, 0.09);
+  --color-border-accent: rgba(16, 185, 129, 0.55);
 
-  /* Node type colors */
-  --color-node-goal: #2E8B57;
-  --color-node-task: #3B82F6;
+  /* Semantic Status Colors */
+  --color-warning: #F59E0B;
+  --color-warning-bg: rgba(245, 158, 11, 0.14);
+  --color-danger: #F43F5E;
+  --color-danger-bg: rgba(244, 63, 94, 0.14);
+  --color-success: #10B981;
+  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-info: #38BDF8;
+  --color-info-bg: rgba(56, 189, 248, 0.14);
+
+  /* Node Type Colors (matching reference image) */
+  --color-node-goal: #10B981;
   --color-node-project: #8B5CF6;
-  --color-node-event: #D97706;
+  --color-node-task: #38BDF8;
+  --color-node-event: #F59E0B;
   --color-node-milestone: #EC4899;
-  --color-node-warning: #DC2626;
+  --color-node-warning: #F43F5E;
 
-  /* Priority colors */
-  --color-priority-critical: #DC2626;
-  --color-priority-high: #D97706;
-  --color-priority-medium: #3B82F6;
-  --color-priority-low: #6E7681;
+  /* Priority Colors */
+  --color-priority-critical: #F43F5E;
+  --color-priority-high: #F59E0B;
+  --color-priority-medium: #38BDF8;
+  --color-priority-low: #64748B;
 
   /* Typography */
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", "Fira Code", monospace;
 
-  /* Spacing */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  /* Rounded Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
+  /* Dimensional Layered Shadows */
+  --shadow-sm:
+    0 4px 12px rgba(2, 6, 23, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-md:
+    0 12px 28px rgba(2, 6, 23, 0.6),
+    0 2px 6px rgba(2, 6, 23, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --shadow-lg:
+    0 24px 54px rgba(2, 6, 23, 0.78),
+    0 4px 14px rgba(2, 6, 23, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* Global Styles */
+/* Global Reset & Atmosphere */
 * {
   box-sizing: border-box;
 }
@@ -70,6 +89,12 @@ html {
 
 body {
   background-color: var(--color-bg-primary);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 78% -8%, rgba(56, 189, 248, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 18% 105%, rgba(16, 185, 129, 0.12), transparent 65%),
+    radial-gradient(ellipse 45% 35% at 92% 95%, rgba(139, 92, 246, 0.10), transparent 60%),
+    linear-gradient(180deg, #070B16 0%, #0A1122 50%, #070B16 100%);
+  background-attachment: fixed;
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -77,93 +102,339 @@ body {
   line-height: 1.6;
 }
 
-/* Scrollbar */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-primary);
+  background: rgba(7, 11, 22, 0.6);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border-default);
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  background: rgba(148, 163, 184, 0.38);
 }
 
-/* Focus styles for accessibility */
+/* Accessible Focus Rings */
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-/* Selection */
 ::selection {
-  background-color: var(--color-accent-muted);
-  color: var(--color-text-primary);
+  background-color: rgba(16, 185, 129, 0.28);
+  color: #FFFFFF;
 }
 
-/* React Flow overrides */
+/* ==========================================================================
+   Dark Skeuomorphism × Frutiger Aero Surface Primitives
+   ========================================================================== */
+
+.aero-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 31, 56, 0.78) 0%,
+    rgba(12, 20, 38, 0.84) 100%
+  );
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: var(--shadow-md);
+}
+
+.aero-card {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(23, 35, 64, 0.72) 0%,
+    rgba(13, 21, 39, 0.86) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 14px 34px rgba(2, 6, 23, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease;
+}
+
+.aero-card:hover {
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow:
+    0 18px 40px rgba(2, 6, 23, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.aero-input-well {
+  background: linear-gradient(180deg, rgba(8, 13, 26, 0.85) 0%, rgba(13, 21, 39, 0.75) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    inset 0 2px 6px rgba(2, 6, 23, 0.7),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.aero-input-well:focus-within {
+  border-color: rgba(16, 185, 129, 0.65);
+  box-shadow:
+    inset 0 2px 6px rgba(2, 6, 23, 0.7),
+    0 0 0 3px rgba(16, 185, 129, 0.18),
+    0 0 18px rgba(16, 185, 129, 0.15);
+}
+
+/* Tactile Capsule Pills (TopBar & Canvas Controls) */
+.aero-pill-emerald {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.36) 0%,
+    rgba(5, 150, 105, 0.22) 100%
+  );
+  border: 1px solid rgba(52, 211, 153, 0.48);
+  color: #ECFDF5;
+  box-shadow:
+    0 6px 20px rgba(16, 185, 129, 0.26),
+    inset 0 1px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -2px 6px rgba(16, 185, 129, 0.22);
+}
+
+.aero-pill-emerald:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.48) 0%,
+    rgba(5, 150, 105, 0.30) 100%
+  );
+  border-color: rgba(110, 231, 183, 0.7);
+  box-shadow:
+    0 8px 24px rgba(16, 185, 129, 0.38),
+    inset 0 1px 1px rgba(255, 255, 255, 0.42);
+}
+
+.aero-pill-violet {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.46) 0%,
+    rgba(139, 92, 246, 0.38) 55%,
+    rgba(56, 189, 248, 0.32) 100%
+  );
+  border: 1px solid rgba(167, 139, 250, 0.55);
+  color: #F5F3FF;
+  box-shadow:
+    0 6px 22px rgba(139, 92, 246, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -2px 6px rgba(56, 189, 248, 0.22);
+}
+
+.aero-pill-violet:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.58) 0%,
+    rgba(139, 92, 246, 0.48) 55%,
+    rgba(56, 189, 248, 0.42) 100%
+  );
+  border-color: rgba(196, 181, 253, 0.75);
+  box-shadow:
+    0 8px 26px rgba(139, 92, 246, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.48);
+}
+
+.aero-pill-dark {
+  background: linear-gradient(
+    180deg,
+    rgba(26, 39, 68, 0.78) 0%,
+    rgba(15, 23, 42, 0.88) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--color-text-primary);
+  box-shadow:
+    0 4px 14px rgba(2, 6, 23, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.aero-pill-dark:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(33, 50, 86, 0.88) 0%,
+    rgba(20, 31, 56, 0.94) 100%
+  );
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow:
+    0 6px 18px rgba(2, 6, 23, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* ==========================================================================
+   Canvas & React Flow Styling (Reference-matched)
+   ========================================================================== */
+
 .canvas-surface {
   position: relative;
   background:
-    radial-gradient(circle at top, rgba(46, 139, 87, 0.14), transparent 28%),
-    radial-gradient(circle at bottom right, rgba(59, 130, 246, 0.12), transparent 30%),
-    var(--color-bg-primary);
+    radial-gradient(ellipse 55% 38% at 50% 15%, rgba(16, 185, 129, 0.13), transparent 65%),
+    radial-gradient(ellipse 48% 35% at 22% 55%, rgba(139, 92, 246, 0.11), transparent 65%),
+    radial-gradient(ellipse 48% 35% at 78% 60%, rgba(56, 189, 248, 0.11), transparent 65%),
+    linear-gradient(180deg, #060A14 0%, #0A1120 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 60px rgba(2, 6, 23, 0.75);
+  overflow: hidden;
 }
 
 .react-flow__background {
-  background-color: var(--color-bg-primary) !important;
+  background-color: transparent !important;
 }
 
 .react-flow__node {
-  border-radius: 10px;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  border-radius: 20px;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+              filter 200ms ease;
 }
 
 .react-flow__node:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .react-flow__node.selected {
-  box-shadow: 0 0 0 2px rgba(46, 139, 87, 0.4), 0 12px 30px rgba(0, 0, 0, 0.35);
+  filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.28));
 }
 
 .react-flow__edge-path {
-  stroke: var(--color-text-muted) !important;
-  stroke-width: 2 !important;
-  opacity: 0.9;
+  stroke: rgba(129, 140, 248, 0.65) !important;
+  stroke-width: 2.2 !important;
+  filter: drop-shadow(0 0 6px rgba(99, 102, 241, 0.35));
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--color-accent) !important;
+  stroke: var(--color-cyan) !important;
+  stroke-width: 2.8 !important;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.65));
 }
 
 .react-flow__minimap {
-  background-color: var(--color-bg-surface) !important;
-  border: 1px solid var(--color-border-default) !important;
-  border-radius: var(--radius-md) !important;
+  background: linear-gradient(180deg, rgba(16, 25, 46, 0.85), rgba(9, 15, 29, 0.92)) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    0 12px 28px rgba(2, 6, 23, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  overflow: hidden !important;
 }
 
 .react-flow__controls {
-  border: 1px solid var(--color-border-default) !important;
-  border-radius: var(--radius-md) !important;
+  background: linear-gradient(180deg, rgba(18, 28, 52, 0.86), rgba(10, 17, 32, 0.92)) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    0 10px 24px rgba(2, 6, 23, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   overflow: hidden;
 }
 
 .react-flow__controls-button {
-  background-color: var(--color-bg-elevated) !important;
-  border-bottom: 1px solid var(--color-border-default) !important;
+  background-color: transparent !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
   fill: var(--color-text-secondary) !important;
+  transition: background-color 180ms ease, fill 180ms ease !important;
 }
 
 .react-flow__controls-button:hover {
-  background-color: var(--color-bg-hover) !important;
+  background-color: rgba(56, 189, 248, 0.14) !important;
+  fill: #FFFFFF !important;
+}
+
+/* Custom Node Surfaces matching Reference Image */
+.aero-node-goal {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.26) 0%,
+    rgba(12, 34, 43, 0.92) 48%,
+    rgba(9, 25, 34, 0.96) 100%
+  );
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  border-radius: 22px;
+  box-shadow:
+    0 16px 38px rgba(2, 6, 23, 0.72),
+    0 6px 24px rgba(16, 185, 129, 0.24),
+    inset 0 1px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -2px 10px rgba(16, 185, 129, 0.25);
+}
+
+.aero-node-project {
+  background: linear-gradient(
+    180deg,
+    rgba(139, 92, 246, 0.28) 0%,
+    rgba(22, 24, 56, 0.92) 50%,
+    rgba(14, 18, 42, 0.96) 100%
+  );
+  border: 1px solid rgba(167, 139, 250, 0.52);
+  border-radius: 20px;
+  box-shadow:
+    0 14px 34px rgba(2, 6, 23, 0.7),
+    0 6px 22px rgba(139, 92, 246, 0.24),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    inset 0 -2px 10px rgba(139, 92, 246, 0.22);
+}
+
+.aero-node-task {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 37, 66, 0.88) 0%,
+    rgba(14, 22, 42, 0.94) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 24px rgba(2, 6, 23, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.aero-node-task:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow:
+    0 12px 28px rgba(2, 6, 23, 0.72),
+    0 0 16px rgba(56, 189, 248, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.aero-node-event {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 158, 11, 0.22) 0%,
+    rgba(24, 24, 44, 0.94) 55%,
+    rgba(15, 19, 36, 0.96) 100%
+  );
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  border-radius: 18px;
+  box-shadow:
+    0 12px 30px rgba(2, 6, 23, 0.68),
+    0 4px 18px rgba(245, 158, 11, 0.18),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24);
+}
+
+.aero-node-warning {
+  background: linear-gradient(
+    180deg,
+    rgba(244, 63, 94, 0.24) 0%,
+    rgba(30, 18, 36, 0.94) 55%,
+    rgba(19, 14, 28, 0.96) 100%
+  );
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  border-radius: 18px;
+  box-shadow:
+    0 14px 32px rgba(2, 6, 23, 0.72),
+    0 4px 20px rgba(244, 63, 94, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24);
 }
 
 .canvas-actions {
@@ -171,75 +442,102 @@ body {
   top: 16px;
   right: 18px;
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .canvas-action {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 11px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--color-bg-surface) 92%, transparent);
-  color: var(--color-text-secondary);
-  font-size: 11px;
+  padding: 8px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(26, 39, 68, 0.85), rgba(14, 22, 40, 0.92));
+  backdrop-filter: blur(14px);
+  color: var(--color-text-primary);
+  font-size: 12px;
   font-weight: 600;
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    0 6px 18px rgba(2, 6, 23, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
   cursor: pointer;
+  transition: all 200ms ease;
 }
 
 .canvas-action:hover {
-  border-color: var(--color-accent);
-  color: var(--color-text-primary);
-  background: var(--color-bg-hover);
+  border-color: rgba(56, 189, 248, 0.5);
+  background: linear-gradient(180deg, rgba(35, 52, 90, 0.92), rgba(18, 29, 54, 0.96));
+  box-shadow:
+    0 8px 22px rgba(2, 6, 23, 0.68),
+    0 0 14px rgba(56, 189, 248, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
 }
 
 .canvas-legend {
   position: absolute;
-  left: 18px;
-  bottom: 18px;
+  left: 20px;
+  bottom: 20px;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 11px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-bg-surface) 92%, transparent);
-  box-shadow: var(--shadow-sm);
-  color: var(--color-text-muted);
-  font-size: 10px;
+  gap: 14px;
+  padding: 9px 16px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(18, 28, 52, 0.86), rgba(10, 17, 32, 0.92));
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 10px 26px rgba(2, 6, 23, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .canvas-legend__title {
   color: var(--color-text-primary);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  margin-right: 2px;
 }
 
 .canvas-legend__dot {
   display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 4px;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
   border-radius: 50%;
 }
 
-.canvas-legend__dot--goal { background: var(--color-node-goal); }
-.canvas-legend__dot--task { background: var(--color-node-task); }
-.canvas-legend__dot--project { background: var(--color-node-project); }
-.canvas-legend__dot--event { background: var(--color-node-event); }
-
-/* Transitions */
-.transition-colors {
-  transition-property: color, background-color, border-color;
-  transition-duration: 150ms;
-  transition-timing-function: ease;
+.canvas-legend__dot--goal {
+  background: var(--color-node-goal);
+  box-shadow: 0 0 8px var(--color-node-goal);
+}
+.canvas-legend__dot--project {
+  background: var(--color-node-project);
+  box-shadow: 0 0 8px var(--color-node-project);
+}
+.canvas-legend__dot--task {
+  background: var(--color-node-task);
+  box-shadow: 0 0 8px var(--color-node-task);
+}
+.canvas-legend__dot--event {
+  background: var(--color-node-event);
+  box-shadow: 0 0 8px var(--color-node-event);
 }
 
-.transition-transform {
-  transition-property: transform;
-  transition-duration: 150ms;
-  transition-timing-function: ease;
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

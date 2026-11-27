@@ -20,6 +20,7 @@ import { RefreshToken } from '../src/models/RefreshToken.model';
 import { AgentRun } from '../src/models/AgentRun.model';
 import { AgentMemory } from '../src/models/AgentMemory.model';
 import { runAgentMonitor } from '../src/services/ai/agent-monitor.service';
+import { isCorruptedText } from '../src/services/ai/schemas/agent.schema';
 
 let server: http.Server;
 let baseUrl = '';
@@ -73,7 +74,6 @@ before(async () => {
 });
 
 after(async () => {
-  // Clean up all test user records from MongoDB
   const ids = [userAId, userBId].filter(Boolean);
   if (ids.length > 0) {
     await Promise.all([
@@ -130,28 +130,24 @@ describe('1. Health, Auth, Refresh Rotation, Reuse Detection & Isolation', () =>
     userBId = regB.data.user._id;
     userBToken = regB.data.accessToken;
 
-    // Wrong password rejected
     const badLogin = await api('/auth/login', {
       method: 'POST',
       body: { email: userAEmail, password: 'WrongPassword!' },
     });
     assert.equal(badLogin.status, 401);
 
-    // Refresh token rotation
     const refreshed = await api('/auth/refresh', { method: 'POST', cookie: firstCookie });
     assert.equal(refreshed.status, 200);
     assert.ok(refreshed.data.accessToken);
     assert.ok(refreshed.setCookie && refreshed.setCookie !== firstCookie);
     const secondCookie = refreshed.setCookie!;
 
-    // Reuse detection: replaying old firstCookie must fail 401 AND revoke family (so secondCookie also fails!)
     const reuse = await api('/auth/refresh', { method: 'POST', cookie: firstCookie });
     assert.equal(reuse.status, 401);
 
     const afterRevoke = await api('/auth/refresh', { method: 'POST', cookie: secondCookie });
     assert.equal(afterRevoke.status, 401);
 
-    // Fresh login + /me + logout
     const loginA = await api('/auth/login', {
       method: 'POST',
       body: { email: userAEmail, password },
@@ -187,7 +183,6 @@ describe('2. CRUD, Visual Canvas, Connections, Progress & Cross-User Isolation',
     assert.equal(g.status, 201);
     goalId = g.data.goal._id;
 
-    // Cross-user isolation: User B cannot read or delete User A's goal
     const isoGet = await api(`/goals/${goalId}`, { token: userBToken });
     assert.equal(isoGet.status, 404);
     const isoDel = await api(`/goals/${goalId}`, { method: 'DELETE', token: userBToken });
@@ -253,7 +248,6 @@ describe('2. CRUD, Visual Canvas, Connections, Progress & Cross-User Isolation',
     assert.equal(c.status, 201);
     connId = c.data.connection._id;
 
-    // Update position and verify canvas persistence
     const pos = await api('/canvas/positions', {
       method: 'PATCH',
       token: userAToken,
@@ -296,7 +290,6 @@ describe('3. AI Brain Dump, Conflict Detection & Weekly Planning (Live AI)', () 
     assert.equal(approve.status, 200);
     assert.ok(approve.data.goalCount >= 1);
 
-    // Duplicate approve rejected
     const dupApprove = await api('/ai/brain-dump/approve', {
       method: 'POST',
       token: userAToken,
@@ -306,7 +299,6 @@ describe('3. AI Brain Dump, Conflict Detection & Weekly Planning (Live AI)', () 
   });
 
   it('detects deterministic + AI conflicts and generates weekly plan within work hours', async () => {
-    // Add second heavy goal with deadline <48h from first
     await api('/goals', {
       method: 'POST',
       token: userAToken,
@@ -332,7 +324,7 @@ describe('3. AI Brain Dump, Conflict Detection & Weekly Planning (Live AI)', () 
   });
 });
 
-describe('4. YouTube Action Extractor (Live Upgraded Free AI Model)', () => {
+describe('4. YouTube Action Extractor (Live Direct Innertube + Upgraded Free AI)', () => {
   it('rejects invalid URL (400) and private/unavailable video (404)', async () => {
     const invalid = await api('/ai/youtube/extract', {
       method: 'POST',
@@ -349,7 +341,7 @@ describe('4. YouTube Action Extractor (Live Upgraded Free AI Model)', () => {
     assert.equal(unavailable.status, 404);
   });
 
-  it('extracts roadmap from short educational video (English transcript), approves to canvas, and blocks duplicates', async () => {
+  it('extracts roadmap from short educational video (aircAruvnKk, English transcript), approves to canvas, and blocks duplicates', async () => {
     const extract = await api('/ai/youtube/extract', {
       method: 'POST',
       token: userAToken,
@@ -357,6 +349,7 @@ describe('4. YouTube Action Extractor (Live Upgraded Free AI Model)', () => {
     });
     assert.equal(extract.status, 200, `Unexpected status ${extract.status}: ${JSON.stringify(extract.data)}`);
     assert.equal(extract.data.videoId, 'aircAruvnKk');
+    assert.equal(extract.data.transcriptLanguage, 'en');
     assert.ok(extract.data.videoTitle.length > 0);
     assert.ok(extract.data.steps.length >= 2);
     console.log(
@@ -371,7 +364,6 @@ describe('4. YouTube Action Extractor (Live Upgraded Free AI Model)', () => {
     assert.equal(approve.status, 200);
     assert.ok(approve.data.goalId);
 
-    // Re-extracting & approving same video must be blocked as duplicate (409)
     const extract2 = await api('/ai/youtube/extract', {
       method: 'POST',
       token: userAToken,
@@ -386,7 +378,6 @@ describe('4. YouTube Action Extractor (Live Upgraded Free AI Model)', () => {
     });
     assert.equal(dupApprove.status, 409);
 
-    // Verify roadmap goal + tasks + sequential edges exist on canvas
     const canvas = await api('/canvas', { token: userAToken });
     assert.ok(canvas.data.nodes.some((n: any) => n.id === `goal-${approve.data.goalId}`));
     assert.ok(canvas.data.edges.some((e: any) => e.data?.label === 'next step'));
@@ -407,9 +398,8 @@ describe('4. YouTube Action Extractor (Live Upgraded Free AI Model)', () => {
   });
 });
 
-describe('5. Agentic AI — Full End-to-End Execution, Memory, Approval & Monitor', () => {
-  it('plans actions, enforces approval gate, executes tools, persists memory/runs, and blocks duplicate runs', async () => {
-    // Enable monitoring preference
+describe('5. Agentic AI — Complete 12-Scenario E2E Validation (TEST 1 through TEST 12)', () => {
+  it('TEST 1, TEST 4, TEST 8, TEST 11: live AI creates a new Goal and 1 Task under an existing Goal with non-corrupted descriptions, approval gate, and duplicate block', async () => {
     const pref = await api('/auth/preferences', {
       method: 'PATCH',
       token: userAToken,
@@ -418,94 +408,236 @@ describe('5. Agentic AI — Full End-to-End Execution, Memory, Approval & Monito
     assert.equal(pref.status, 200);
     assert.equal(pref.data.user.preferences.agentMonitoringEnabled, true);
 
-    const tasksBefore = await api('/tasks', { token: userAToken });
-    const countBefore = tasksBefore.data.tasks.length;
+    const goalsBefore = await Goal.countDocuments({ userId: userAId });
+    const tasksBefore = await Task.countDocuments({ userId: userAId });
 
-    // Step A: Plan
+    // Live AI Plan requesting BOTH a new Goal (TEST 4) AND 1 Task under existing "Master Distributed Systems" Goal (TEST 1)
     const plan = await api('/ai/agent/plan', {
       method: 'POST',
       token: userAToken,
       body: {
         instruction:
-          'Create two concrete follow-up tasks under my "Master Distributed Systems" goal for implementing leader election and writing integration tests.',
+          'Create a new Goal titled "Master Cloud Native Security" in the career category, and create one task titled "Implement Raft Leader Election" under my existing "Master Distributed Systems" goal.',
       },
     });
     assert.equal(plan.status, 200, `Agent plan failed: ${JSON.stringify(plan.data)}`);
     assert.ok(plan.data.analysisId);
-    assert.ok(plan.data.summary.length > 0);
-    assert.ok(plan.data.actions.length >= 1, 'Agent should propose at least 1 action');
-    console.log(`  [Agent Plan] summary="${plan.data.summary.slice(0, 90)}...", actions=${plan.data.actions.length}`);
+    assert.ok(plan.data.actions.length >= 2, `Expected >=2 actions, got ${plan.data.actions.length}`);
+    assert.ok(
+      plan.data.actions.some((a: any) => a.type === 'create_goal'),
+      'TEST 4: Agent must propose create_goal for a new Goal (not convert to create_task)'
+    );
+    assert.ok(
+      plan.data.actions.some((a: any) => a.type === 'create_task'),
+      'TEST 1: Agent must propose create_task under existing goal'
+    );
 
-    // Safety check: NO mutation happened before approval
-    const tasksBeforeApproval = await api('/tasks', { token: userAToken });
-    assert.equal(tasksBeforeApproval.data.tasks.length, countBefore);
+    for (const action of plan.data.actions) {
+      assert.equal(isCorruptedText(action.title), false, `Title corrupted: ${action.title}`);
+      assert.equal(isCorruptedText(action.description), false, `Description corrupted: ${action.description}`);
+      assert.equal(isCorruptedText(action.reason), false, `Reason corrupted: ${action.reason}`);
+    }
 
-    // Step B: Approve and execute
+    // Verify no DB changes before approval
+    assert.equal(await Goal.countDocuments({ userId: userAId }), goalsBefore);
+    assert.equal(await Task.countDocuments({ userId: userAId }), tasksBefore);
+
+    // TEST 8: Approve and execute
     const exec = await api('/ai/agent/execute', {
       method: 'POST',
       token: userAToken,
       body: { analysisId: plan.data.analysisId },
     });
     assert.equal(exec.status, 200, `Agent execute failed: ${JSON.stringify(exec.data)}`);
-    assert.ok(exec.data.executed >= 1, 'Expected at least 1 executed tool action');
+    assert.ok(exec.data.executed >= 2);
 
-    // Verify DB mutation persisted
-    const tasksAfter = await api('/tasks', { token: userAToken });
-    assert.ok(tasksAfter.data.tasks.length >= countBefore + 1, 'New agent task should be persisted in MongoDB');
+    assert.equal(await Goal.countDocuments({ userId: userAId }), goalsBefore + 1, 'TEST 4: New Goal persisted in MongoDB');
+    assert.ok((await Task.countDocuments({ userId: userAId })) >= tasksBefore + 1, 'TEST 1: New Task persisted in MongoDB');
 
-    // Duplicate execution protection
+    // TEST 11: Duplicate execution blocked with 400
     const dupExec = await api('/ai/agent/execute', {
       method: 'POST',
       token: userAToken,
       body: { analysisId: plan.data.analysisId },
     });
     assert.equal(dupExec.status, 400);
-
-    // Verify AgentRun & AgentMemory endpoints
-    const runs = await api('/ai/agent/runs', { token: userAToken });
-    assert.equal(runs.status, 200);
-    assert.ok(runs.data.runs.some((r: any) => r.status === 'completed'));
-
-    const memory = await api('/ai/agent/memory', { token: userAToken });
-    assert.equal(memory.status, 200);
-    assert.ok(memory.data.memories.some((m: any) => m.key === 'last-agent-plan'));
-    assert.ok(memory.data.memories.some((m: any) => m.key === 'last-agent-execution'));
   });
 
-  it('verifies update_task goal completion sync, concurrent 409 lock, invalid-ID skip, and failed-run recovery', async () => {
+  it('TEST 2, TEST 5, TEST 6, TEST 10: creates 4 Tasks under a Goal, creates a Project with connected Tasks, creates Task Dependencies, and persists on Canvas reload', async () => {
     const targetGoal = await Goal.findOne({ userId: userAId, title: 'Master Distributed Systems' });
-    assert.ok(targetGoal, 'Expected target goal');
-    const targetTask = await Task.findOne({ userId: userAId, goalId: targetGoal._id });
-    assert.ok(targetTask, 'Expected target task');
+    assert.ok(targetGoal, 'Expected Master Distributed Systems goal');
 
-    // 1. Create a staged plan with 1 invalid-ID create_task + 1 valid update_task (status -> completed)
+    // Stage a comprehensive multi-tool plan covering TEST 2 (4 tasks), TEST 5 (create_project + connect_task_to_project), TEST 6 (create_task_dependency + connect_task_to_goal + update_task_relationship)
+    const actions = [
+      {
+        type: 'create_project',
+        refId: 'proj_raft',
+        title: 'Raft Consensus Engine',
+        description: 'Production-grade Raft implementation in TypeScript.',
+        goalId: targetGoal._id.toString(),
+        status: 'active',
+        reason: 'TEST 5: Create Project block',
+      },
+      {
+        type: 'create_task',
+        refId: 't_step1',
+        goalId: targetGoal._id.toString(),
+        title: 'Define RPC Message Schemas',
+        description: 'Specify RequestVote and AppendEntries payloads.',
+        priority: 'high',
+        estimatedHours: 2,
+        reason: 'TEST 2 task 1 of 4',
+      },
+      {
+        type: 'create_task',
+        refId: 't_step2',
+        goalId: targetGoal._id.toString(),
+        title: 'Implement Persistent WAL Log',
+        description: 'Write append-only storage for term and log entries.',
+        priority: 'high',
+        estimatedHours: 4,
+        reason: 'TEST 2 task 2 of 4',
+      },
+      {
+        type: 'create_task',
+        refId: 't_step3',
+        goalId: targetGoal._id.toString(),
+        title: 'Build Heartbeat and Election Timer',
+        description: 'Handle randomized election timeouts and leader heartbeats.',
+        priority: 'medium',
+        estimatedHours: 3,
+        reason: 'TEST 2 task 3 of 4',
+      },
+      {
+        type: 'create_task',
+        refId: 't_step4',
+        projectId: 'proj_raft',
+        title: 'Run Jepsen Partition Fault Tests',
+        description: 'Verify linearizability under network partitions.',
+        priority: 'critical',
+        estimatedHours: 5,
+        reason: 'TEST 2 task 4 of 4 & TEST 5 task under Project',
+      },
+      {
+        type: 'connect_task_to_project',
+        taskId: 't_step1',
+        projectId: 'proj_raft',
+        reason: 'TEST 5: Connect task 1 to Raft project',
+      },
+      {
+        type: 'create_task_dependency',
+        sourceTaskId: 't_step2',
+        targetTaskId: 't_step1',
+        relationshipType: 'depends-on',
+        reason: 'TEST 6: WAL log depends on RPC schemas',
+      },
+      {
+        type: 'create_task_dependency',
+        sourceTaskId: 't_step3',
+        targetTaskId: 't_step2',
+        relationshipType: 'depends-on',
+        reason: 'TEST 6: Election timer depends on WAL log',
+      },
+      {
+        type: 'update_task_relationship',
+        taskId: 't_step4',
+        targetTaskId: 't_step3',
+        relationshipType: 'depends-on',
+        reason: 'TEST 6: Fault tests depend on election timer',
+      },
+    ];
+
     const stagedAnalysis = await AIAnalysis.create({
       userId: userAId,
       type: 'agent-plan',
-      inputText: 'Audit test plan for update_task, invalid ID skip, and recovery',
-      rawOutput: '{}',
-      parsedOutput: { summary: 'Audit plan', actions: [] },
+      inputText: 'Create Raft project, 4 tasks, project links, and dependencies',
+      rawOutput: JSON.stringify({ summary: 'Multi-block plan', actions }),
+      parsedOutput: { summary: 'Multi-block plan', actions },
       validationStatus: 'pending',
       userApproved: false,
     });
 
-    // 2. Verify concurrent execution protection (409 when AgentRun is already running)
-    const stagedRun = await AgentRun.create({
+    await AgentRun.create({
       userId: userAId,
       analysisId: stagedAnalysis._id,
       trigger: 'manual',
-      status: 'running',
+      status: 'planned',
+      steps: actions.map((a) => ({ type: a.type, payload: a, status: 'pending', result: {}, error: null })),
+    });
+
+    const exec = await api('/ai/agent/execute', {
+      method: 'POST',
+      token: userAToken,
+      body: { analysisId: stagedAnalysis._id.toString() },
+    });
+    assert.equal(exec.status, 200, `Multi-tool execute failed: ${JSON.stringify(exec.data)}`);
+    assert.equal(exec.data.executed, 9, 'All 9 actions should execute cleanly');
+
+    // Verify Project, 4 Tasks, and Connections in MongoDB
+    const createdProject = await Project.findOne({ userId: userAId, title: 'Raft Consensus Engine' }).lean();
+    assert.ok(createdProject, 'TEST 5: Project created in MongoDB');
+
+    const createdTasks = await Task.find({
+      userId: userAId,
+      title: {
+        $in: [
+          'Define RPC Message Schemas',
+          'Implement Persistent WAL Log',
+          'Build Heartbeat and Election Timer',
+          'Run Jepsen Partition Fault Tests',
+        ],
+      },
+    }).lean();
+    assert.equal(createdTasks.length, 4, 'TEST 2: All 4 tasks created in MongoDB');
+
+    const projConnections = await Connection.find({
+      userId: userAId,
+      targetId: createdProject!._id,
+      targetType: 'project',
+    }).lean();
+    assert.ok(projConnections.length >= 2, 'TEST 5: Tasks connected to Project via Connection records');
+
+    const taskDeps = await Connection.find({
+      userId: userAId,
+      sourceType: 'task',
+      targetType: 'task',
+      relationshipType: 'depends-on',
+    }).lean();
+    assert.ok(taskDeps.length >= 3, 'TEST 6: Task dependency connections persisted');
+
+    // TEST 10: Reload Canvas and verify all nodes and edges persist
+    const canvas = await api('/canvas', { token: userAToken });
+    assert.equal(canvas.status, 200);
+    assert.ok(canvas.data.nodes.some((n: any) => n.id === `project-${createdProject!._id}`), 'TEST 10: Project node on canvas');
+    for (const t of createdTasks) {
+      assert.ok(canvas.data.nodes.some((n: any) => n.id === `task-${t._id}`), `TEST 10: Task ${t.title} on canvas`);
+    }
+  });
+
+  it('TEST 3, TEST 7, TEST 9, TEST 11, TEST 12: verifies rejection workflow (no DB changes), malformed/corrupted argument rejection, update_task completion sync, concurrent 409 lock, and history/memory', async () => {
+    // TEST 7: Reject a proposed execution and verify NO database changes occur
+    const goalsCountBeforeReject = await Goal.countDocuments({ userId: userAId });
+    const rejectAnalysis = await AIAnalysis.create({
+      userId: userAId,
+      type: 'agent-plan',
+      inputText: 'Plan to be rejected',
+      rawOutput: '{}',
+      parsedOutput: {
+        summary: 'Should be rejected',
+        actions: [{ type: 'create_goal', title: 'Goal That Must Not Exist', reason: 'Testing rejection' }],
+      },
+      validationStatus: 'pending',
+      userApproved: false,
+    });
+    await AgentRun.create({
+      userId: userAId,
+      analysisId: rejectAnalysis._id,
+      trigger: 'manual',
+      status: 'planned',
       steps: [
         {
-          type: 'create_task',
-          payload: { type: 'create_task', goalId: 'not-a-valid-objectid', title: 'Should Skip', reason: 'Invalid ID test' },
-          status: 'pending',
-          result: {},
-          error: null,
-        },
-        {
-          type: 'update_task',
-          payload: { type: 'update_task', taskId: targetTask._id.toString(), status: 'completed', priority: 'critical', reason: 'Mark task complete' },
+          type: 'create_goal',
+          payload: { type: 'create_goal', title: 'Goal That Must Not Exist', reason: 'Testing rejection' },
           status: 'pending',
           result: {},
           error: null,
@@ -513,14 +645,124 @@ describe('5. Agentic AI — Full End-to-End Execution, Memory, Approval & Monito
       ],
     });
 
+    const rejectRes = await api('/ai/agent/reject', {
+      method: 'POST',
+      token: userAToken,
+      body: { analysisId: rejectAnalysis._id.toString() },
+    });
+    assert.equal(rejectRes.status, 200);
+    assert.equal(rejectRes.data.status, 'rejected');
+    assert.equal(await Goal.countDocuments({ userId: userAId }), goalsCountBeforeReject, 'TEST 7: Rejected plan must not mutate DB');
+
+    const execAfterReject = await api('/ai/agent/execute', {
+      method: 'POST',
+      token: userAToken,
+      body: { analysisId: rejectAnalysis._id.toString() },
+    });
+    assert.equal(execAfterReject.status, 400, 'TEST 7: Rejected plan cannot be executed later');
+
+    // TEST 3, TEST 9, TEST 11, TEST 12: Malformed/corrupted step rejection + valid update_task + update_goal + update_project + concurrent 409 lock + failed-run recovery
+    const targetGoal = await Goal.findOne({ userId: userAId, title: 'Master Distributed Systems' });
+    const targetProject = await Project.findOne({ userId: userAId, title: 'Raft Consensus Engine' });
+    const targetTask = await Task.findOne({ userId: userAId, goalId: targetGoal!._id });
+    assert.ok(targetGoal && targetProject && targetTask);
+
+    const stagedAnalysis = await AIAnalysis.create({
+      userId: userAId,
+      type: 'agent-plan',
+      inputText: 'Audit test plan for TEST 3, TEST 9, TEST 11, TEST 12',
+      rawOutput: '{}',
+      parsedOutput: { summary: 'Audit plan', actions: [] },
+      validationStatus: 'pending',
+      userApproved: false,
+    });
+
+    const stagedRun = await AgentRun.create({
+      userId: userAId,
+      analysisId: stagedAnalysis._id,
+      trigger: 'manual',
+      status: 'running',
+      steps: [
+        {
+          // TEST 9a: Corrupted adverb-loop description must be rejected safely by executeAgentAction
+          type: 'create_task',
+          payload: {
+            type: 'create_task',
+            goalId: targetGoal._id.toString(),
+            title: 'Corrupted Task Must Not Be Created',
+            description: 'Run tests nicely today safely always forever completely totally smoothly quietly',
+            reason: 'Corrupted description test',
+          },
+          status: 'pending',
+          result: {},
+          error: null,
+        },
+        {
+          // TEST 9b: Invalid nonexistent goalId
+          type: 'create_task',
+          payload: {
+            type: 'create_task',
+            goalId: 'not-a-valid-objectid',
+            title: 'Invalid Goal Task',
+            reason: 'Invalid ID test',
+          },
+          status: 'pending',
+          result: {},
+          error: null,
+        },
+        {
+          // TEST 3: Valid update_task
+          type: 'update_task',
+          payload: {
+            type: 'update_task',
+            taskId: targetTask._id.toString(),
+            status: 'completed',
+            priority: 'critical',
+            description: 'Completed Raft paper review and summarized safety invariants.',
+            reason: 'TEST 3: Mark task complete',
+          },
+          status: 'pending',
+          result: {},
+          error: null,
+        },
+        {
+          // Valid update_goal & update_project
+          type: 'update_goal',
+          payload: {
+            type: 'update_goal',
+            goalId: targetGoal._id.toString(),
+            status: 'active',
+            priority: 'critical',
+            reason: 'Activate goal',
+          },
+          status: 'pending',
+          result: {},
+          error: null,
+        },
+        {
+          type: 'update_project',
+          payload: {
+            type: 'update_project',
+            projectId: targetProject._id.toString(),
+            status: 'completed',
+            reason: 'Mark project completed',
+          },
+          status: 'pending',
+          result: {},
+          error: null,
+        },
+      ],
+    });
+
+    // TEST 11: Concurrent execution on running AgentRun -> 409
     const concurrent = await api('/ai/agent/execute', {
       method: 'POST',
       token: userAToken,
       body: { analysisId: stagedAnalysis._id.toString() },
     });
-    assert.equal(concurrent.status, 409, 'Concurrent execution on running AgentRun must return 409');
+    assert.equal(concurrent.status, 409, 'TEST 11: Concurrent execution on running AgentRun must return 409');
 
-    // 3. Simulate recovery from a failed run (failed -> running -> completed)
+    // TEST 12: Recovery from failed run
     stagedRun.status = 'failed';
     stagedRun.error = 'Simulated transient failure';
     await stagedRun.save();
@@ -531,25 +773,42 @@ describe('5. Agentic AI — Full End-to-End Execution, Memory, Approval & Monito
       body: { analysisId: stagedAnalysis._id.toString() },
     });
     assert.equal(recovered.status, 200, `Failed-run recovery failed: ${JSON.stringify(recovered.data)}`);
-    assert.equal(recovered.data.executed, 1, 'Should execute 1 valid update_task and skip 1 invalid-ID step');
+    assert.equal(recovered.data.executed, 3, 'Should execute 3 valid updates and skip 2 malformed/invalid steps');
 
-    // Verify step statuses, MongoDB task update, and parent goal completionPercentage sync
+    // Verify corrupted task was NEVER created in MongoDB (TEST 9)
+    const corruptedInDb = await Task.findOne({ userId: userAId, title: 'Corrupted Task Must Not Be Created' }).lean();
+    assert.equal(corruptedInDb, null, 'TEST 9: Corrupted task must never be written to MongoDB');
+
     const finalRun = await AgentRun.findById(stagedRun._id).lean();
     assert.equal(finalRun?.status, 'completed');
     assert.equal(finalRun?.steps[0].status, 'skipped');
-    assert.equal(finalRun?.steps[0].result?.reason, 'Invalid goalId format');
-    assert.equal(finalRun?.steps[1].status, 'completed');
+    assert.match(String(finalRun?.steps[0].result?.reason || ''), /corrupted or repetitive text/i);
+    assert.equal(finalRun?.steps[1].status, 'skipped');
+    assert.equal(finalRun?.steps[2].status, 'completed');
+    assert.equal(finalRun?.steps[3].status, 'completed');
+    assert.equal(finalRun?.steps[4].status, 'completed');
 
+    // Verify TEST 3 updates persisted
     const updatedTask = await Task.findById(targetTask._id).lean();
     assert.equal(updatedTask?.status, 'completed');
     assert.equal(updatedTask?.priority, 'critical');
 
     const updatedGoal = await Goal.findById(targetGoal._id).lean();
-    assert.ok((updatedGoal?.completionPercentage ?? 0) > 0, 'Parent goal completionPercentage should recalculate on update_task');
+    assert.ok((updatedGoal?.completionPercentage ?? 0) > 0, 'Parent goal completionPercentage recalculated');
+
+    // TEST 12: Verify execution history & memory endpoints
+    const runs = await api('/ai/agent/runs', { token: userAToken });
+    assert.equal(runs.status, 200);
+    assert.ok(runs.data.runs.length >= 3);
+
+    const memory = await api('/ai/agent/memory', { token: userAToken });
+    assert.equal(memory.status, 200);
+    assert.ok(memory.data.memories.some((m: any) => m.key === 'last-agent-plan'));
+    assert.ok(memory.data.memories.some((m: any) => m.key === 'last-agent-execution'));
+    assert.ok(memory.data.memories.some((m: any) => m.key === 'last-agent-rejection'));
   });
 
   it('runs autonomous background monitor without mutating tasks', async () => {
-    // Ensure there is an incomplete soon-due task (previous test completed the original one)
     const goal = await Goal.findOne({ userId: userAId });
     assert.ok(goal, 'Expected a goal for monitor test');
     await Task.create({
